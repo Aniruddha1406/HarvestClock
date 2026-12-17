@@ -1,14 +1,16 @@
-# Progress
+﻿# Progress
 
-Foundation snapshot · 17 December 2026
+Foundation snapshot Â· 17 December 2026
 
 | Agent | Status | Next checkpoint |
 | --- | --- | --- |
 | A0 | Foundation complete | Review P0 integrations against v1 |
-| A1 | Visual redesign complete. Typecheck, lint, production build and 6 browser scenarios passed. Landing, dashboard, crops and onboarding inspected at desktop, tablet and mobile sizes. | A2 digital-twin/calendar wrappers ready. A3 API adapter, area and inventory integration pending. Crop weather risk remains unassessed. See frontend/README.md. |
+| A1 | Reference-led visual redesign complete. Typecheck, lint, production build and 6 browser scenarios passed. Landing, dashboard, crops and onboarding inspected at desktop, tablet and mobile sizes. | A2 digital-twin/calendar wrappers ready. A3 API adapter, area and inventory integration pending. Crop weather risk remains unassessed. See frontend/README.md. |
 | A2 | Fixtures ready | Link SVG plots to dated calendar rows |
 | A3 | Farm, crop, resource, market, plan and simulation persistence is live on SQLite. DynamoDB uses the same repository. Optimizer and intelligence routes stay 501 until A4 and A5 register. Pytest: 27 passed. Swagger checked locally. | A4 and A5 register their ports. DynamoDB table must exist with pk/sk string keys before AWS deployment. |
 | A4 | Reference outputs ready | Test constraints and simulation arithmetic |
+| A3 | Health live locally, other routes stubbed | Implement repository and farm CRUD |
+| A4 | Daily CP-SAT optimizer and independent lot simulator verified. Six optimizer tests passed. Demo full-harvest optimum is INR 166,000 net. | Add dated crisis overrides and agree on allocation attribution with A0/A3. Assumptions and results in backend/app/optimizer/README.md. |
 | A5 | Synthetic inputs ready | Implement adapters and evidence-based explanations |
 | A6 | Local smoke checks ready | Expand CI and walkthrough coverage |
 
