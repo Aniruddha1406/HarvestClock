@@ -48,11 +48,21 @@ class SolverResult:
 def solve(farm: Farm, markets: Markets, request: OptimizeRequest, *,
           tariff: Tariff | None = None, require_full_harvest: bool = False,
           time_limit_seconds: float = 10.0, random_seed: int = 0,
-          required_harvest: tuple[str, date] | None = None) -> SolverResult:
+          required_harvest: tuple[str, date] | None = None,
+          daily_resource_limits: dict[date, dict[str, int]] | None = None,
+          harvest_limits: dict[tuple[str, date], int] | None = None) -> SolverResult:
     if not isfinite(time_limit_seconds) or time_limit_seconds < 0:
         raise ValueError("Time limit must be finite and nonnegative")
     tariff = tariff or Tariff()
-    model, v, daily = build(farm, markets, request, tariff, require_full_harvest)
+    model, v, daily = build(
+        farm,
+        markets,
+        request,
+        tariff,
+        require_full_harvest,
+        daily_resource_limits=daily_resource_limits,
+        harvest_limits=harvest_limits,
+    )
     if required_harvest is not None:
         cid, day = required_harvest
         if required_harvest not in v.harvest:
