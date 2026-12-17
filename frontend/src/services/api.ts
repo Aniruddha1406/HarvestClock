@@ -13,7 +13,7 @@ export interface FarmService {
   load(): Promise<Snapshot | null>
   save(snapshot: Snapshot): Promise<Snapshot>
   demo(): Promise<Snapshot>
-  intelligence(): Promise<{ plan: components["schemas"]["HarvestPlan"]; weather: components["schemas"]["WeatherForecast"]; markets: components["schemas"]["Markets"] }>
+  intelligence(): Promise<{ plan: components["schemas"]["HarvestPlan"]; result: components["schemas"]["OptimizationResult"]; weather: components["schemas"]["WeatherForecast"]; markets: components["schemas"]["Markets"] }>
 }
 const key = "harvestclock.frontend.v1"
 const clone = <T,>(value: T): T => structuredClone(value)
@@ -38,7 +38,7 @@ export const api: FarmService = {
     return this.save({ farm: clone(farmFixture as Farm), areaHa: null, pristine: true })
   },
   async intelligence() {
-    return clone({ plan: planFixture.plan, weather: weatherFixture, markets: marketFixture }) as Awaited<ReturnType<FarmService["intelligence"]>>
+    return clone({ plan: planFixture.plan, result: planFixture, weather: weatherFixture, markets: marketFixture }) as Awaited<ReturnType<FarmService["intelligence"]>>
   },
 }
 export const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100)

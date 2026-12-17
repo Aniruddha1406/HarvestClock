@@ -7,7 +7,8 @@ import { Onboarding } from "./pages/Onboarding"
 import { Dashboard, type Intelligence } from "./pages/Dashboard"
 import { FarmPage } from "./pages/FarmPage"
 import { Workspace } from "./pages/Workspace"
-import { Card, Empty, IntegrationSlot } from "./components/shared"
+import { Card, Empty } from "./components/shared"
+import { CalendarView } from "./features/calendar"
 import { Button } from "./components/ui/button"
 import "./index.css"
 
@@ -34,7 +35,7 @@ export function App() {
       <Route index element={<Navigate to="dashboard" replace/>}/>
       <Route path="dashboard" element={snapshot && <Dashboard snapshot={snapshot} data={data} today={today}/>}/>
       <Route path="farm" element={snapshot && <FarmPage snapshot={snapshot} save={save} busy={busy} today={today} data={data}/>}/>
-      <Route path="calendar" element={<div className="page-stack"><div><p className="eyebrow">Every crop has a window</p><h1>Harvest Calendar</h1><p className="muted">A shared view of harvest days, dispatches and capacity.</p></div><IntegrationSlot kind="harvest-calendar"/></div>}/>
+      <Route path="calendar" element={snapshot && <CalendarView snapshot={snapshot} result={data?.result ?? null} markets={data?.markets} weather={data?.weather}/>}/>
       {["simulator","markets","crisis","assistant"].map((path,i) => <Route key={path} path={path} element={<div className="page-stack"><div><p className="eyebrow">Your intelligence workspace</p><h1>{["Harvest Simulator","Markets","Winter Crisis","AI Assistant"][i]}</h1></div><Card><Empty title={["Compare your next move","Understand your markets","Prepare for the unexpected","Grounded answers for your farm"][i]}><p>{["Harvest now, wait or store. Comparison results will connect here.","Dated market prices and demand will connect here.","Weather and resource disruptions will connect to replanning here.","Evidence-based explanations will connect here."][i]}</p><span className="badge">Service integration pending</span></Empty></Card></div>}/>)}
     </Route>
     <Route path="*" element={<Empty title="This path is still unplanted"><Button onClick={() => navigate("/")}>Back to home</Button></Empty>}/>
