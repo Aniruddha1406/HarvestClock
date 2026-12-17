@@ -1,14 +1,27 @@
+# Local development. SQLite is the default. No AWS account is required.
 services:
   api:
     image: python:3.12-slim
     working_dir: /work
     volumes:
       - ./backend:/work/backend:ro
+      - ./contracts:/work/contracts:ro
+      - api-data:/work/data
     environment:
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
-    command: sh -c "pip install -r backend/requirements.txt && python -m uvicorn backend.app.main:app --host 0.0.0.0 --reload"
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      HARVESTCLOCK_REPOSITORY: ${HARVESTCLOCK_REPOSITORY:-sqlite}
+      HARVESTCLOCK_SQLITE_PATH: /work/data/harvestclock.sqlite
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    command: sh -c "pip install -r backend/requirements.txt && python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload"
     ports:
       - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
   web:
     image: node:22-bookworm-slim
     working_dir: /work/frontend
@@ -21,3 +34,13 @@ services:
     command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
     ports:
       - "127.0.0.1:5173:5173"
+  web-build:
+    profiles: ["build"]
+    build:
+      context: .
+      dockerfile: infra/frontend.Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000/api/v1}
+
+volumes:
+  api-data:

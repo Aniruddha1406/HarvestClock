@@ -13,7 +13,7 @@ Foundation snapshot Â· 17 December 2026
 | A3 | Health live locally, other routes stubbed | Implement repository and farm CRUD |
 | A4 | Daily CP-SAT optimizer and independent lot simulator verified. Six optimizer tests passed. Demo full-harvest optimum is INR 166,000 net. | Add dated crisis overrides and agree on allocation attribution with A0/A3. Assumptions and results in backend/app/optimizer/README.md. |
 | A5 | Synthetic inputs ready | Implement adapters and evidence-based explanations |
-| A6 | Local smoke checks ready | Expand CI and walkthrough coverage |
+| A6 | Local SQLite Docker image, Compose, CI, and AWS templates are ready. No cloud resources were created. | Human approval before any Beanstalk, Amplify, DynamoDB, S3, or Bedrock setup. |
 
 The rows describe repository readiness. No agent implementation work is running. No P0 feature is signed off. P1 remains parked.
 
@@ -22,3 +22,5 @@ Verified 20 Pytest cases, TypeScript contract drift check, production frontend b
 When updating your row include status, verification and blockers. Record integration decisions below the table.
 
 A3: `HARVESTCLOCK_REPOSITORY=sqlite` is the local default. `dynamodb` reads `HARVESTCLOCK_TABLE`, region and `DYNAMODB_ENDPOINT_URL` from the environment and never from source. New farms and crops get UUID ids. The seeded Hooghly farm keeps fixture ids (`wb-01`, crop ids, `plan-1`). A4 calls `register_optimizer` and A5 calls `register_intelligence` in `backend/app/api/integrations.py`. The API stores their plans and simulations. It does not solve or explain them.
+
+A6: Local Compose and the API image stay on SQLite. Cloud templates live in `infra/aws/` and are not applied. CI does not receive AWS credentials.
