@@ -1,0 +1,251 @@
+"""Persistence operations shared by the API, optimizer and intelligence modules."""
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import date
+
+from pydantic import BaseModel
+
+from ..models import v1 as dto
+from ..observability import log_event
+from .errors import Conflict, NotFound
+from .store import RecordStore
+
+
+def dumps(model: BaseModel) -> str:
+    return json.dumps(model.model_dump(mode="json"), separators=(",", ":"), sort_keys=True)
+
+
+def dump(data: dict) -> str:
+    return json.dumps(data, separators=(",", ":"), sort_keys=True)
+
+
+def simulation_key(request: dto.SimulateRequest) -> str:
+    return "|".join(
+        [
+            request.farm_id,
+            request.crop_id,
+            request.market_id,
+            request.as_of.isoformat(),
+            request.compare_day.isoformat(),
+        ]
+    )
+
+
+class FarmRepository:
+    def __init__(self, store: RecordStore):
+        self.store = store
+
+    def create_farm(self, body: dto.FarmInput) -> dto.Farm:
+        farm = dto.Farm(id=str(uuid.uuid4()), crops=[], **body.model_dump())
+        return self.insert_farm(farm)
+
+    def insert_farm(self, farm: dto.Farm) -> dto.Farm:
+        with self.store.transaction():
+            profile = farm.model_dump(mode="json", exclude={"crops", "resources"})
+            self.store.put("farm", farm.id, farm.id, dump(profile), 0, overwrite=False)
+            self.store.put(
+                "resource",
+                farm.id,
+                "resource",
+                dump(farm.resources.model_dump(mode="json")),
+                0,
+                overwrite=True,
+            )
+            for index, crop in enumerate(farm.crops):
+                self.store.put("crop", farm.id, crop.id, dumps(crop), index, overwrite=False)
+        log_event("farm.created", farm_id=farm.id, source=farm.source, crops=len(farm.crops))
+        return farm
+
+    def get_farm(self, farm_id: str) -> dto.Farm:
+        profile = self.store.get("farm", farm_id, farm_id)
+        if profile is None:
+            raise NotFound(f"Farm {farm_id} was not found")
+        resource = self.store.get("resource", farm_id, "resource")
+        if resource is None:
+            raise NotFound(f"Resources for farm {farm_id} were not found")
+        crops = [
+            dto.Crop.model_validate_json(payload)
+            for _, _, payload in self.store.list("crop", farm_id)
+        ]
+        data = json.loads(profile)
+        data["resources"] = json.loads(resource)
+        data["crops"] = [crop.model_dump(mode="json") for crop in crops]
+        return dto.Farm.model_validate(data)
+
+    def add_crop(self, farm_id: str, body: dto.CropInput) -> dto.Crop:
+        with self.store.transaction():
+            rows = self._crop_rows(farm_id)
+            self._reject_duplicate_name(rows, body.name, None)
+            crop = dto.Crop(id=str(uuid.uuid4()), **body.model_dump())
+            position = rows[-1][0] + 1 if rows else 0
+            self.store.put("crop", farm_id, crop.id, dumps(crop), position, overwrite=False)
+        log_event("crop.created", farm_id=farm_id, crop_id=crop.id, source=crop.source)
+        return crop
+
+    def replace_crop(self, farm_id: str, crop_id: str, body: dto.CropInput) -> dto.Crop:
+        with self.store.transaction():
+            rows = self._crop_rows(farm_id)
+            current = next((row for row in rows if row[1] == crop_id), None)
+            if current is None:
+                raise NotFound(f"Crop {crop_id} was not found")
+            self._reject_duplicate_name(rows, body.name, crop_id)
+            crop = dto.Crop(id=crop_id, **body.model_dump())
+            self.store.put("crop", farm_id, crop_id, dumps(crop), current[0], overwrite=True)
+        log_event("crop.replaced", farm_id=farm_id, crop_id=crop_id)
+        return crop
+
+    def delete_crop(self, farm_id: str, crop_id: str) -> dto.Farm:
+        with self.store.transaction():
+            self._crop_rows(farm_id)
+            if not self.store.delete("crop", farm_id, crop_id):
+                raise NotFound(f"Crop {crop_id} was not found")
+        log_event("crop.deleted", farm_id=farm_id, crop_id=crop_id)
+        return self.get_farm(farm_id)
+
+    def get_resources(self, farm_id: str) -> dto.Resource:
+        self.get_farm(farm_id)
+        payload = self.store.get("resource", farm_id, "resource")
+        if payload is None:
+            raise NotFound(f"Resources for farm {farm_id} were not found")
+        return dto.Resource.model_validate_json(payload)
+
+    def replace_resources(self, farm_id: str, body: dto.Resource) -> dto.Resource:
+        with self.store.transaction():
+            self.get_farm(farm_id)
+            self.store.put("resource", farm_id, "resource", dump(body.model_dump(mode="json")), 0, overwrite=True)
+        log_event(
+            "resources.replaced",
+            farm_id=farm_id,
+            workers=body.workers,
+            storage_kg=body.storage.capacity_kg,
+        )
+        return body
+
+    def get_markets(self, farm_id: str) -> dto.Markets:
+        self.get_farm(farm_id)
+        meta = self.store.get("markets_meta", farm_id, "meta")
+        if meta is None:
+            raise NotFound(f"Markets for farm {farm_id} were not found")
+        markets = [
+            dto.Market.model_validate_json(payload)
+            for _, _, payload in self.store.list("market", farm_id)
+        ]
+        if not markets:
+            raise NotFound(f"Markets for farm {farm_id} were not found")
+        return dto.Markets(
+            farm_id=farm_id,
+            as_of=date.fromisoformat(json.loads(meta)["as_of"]),
+            markets=markets,
+        )
+
+    def insert_markets(self, markets: dto.Markets) -> dto.Markets:
+        with self.store.transaction():
+            self.get_farm(markets.farm_id)
+            if self.store.get("markets_meta", markets.farm_id, "meta") is not None:
+                raise Conflict(f"Markets for farm {markets.farm_id} already exist")
+            self._write_markets(markets)
+        log_event("markets.created", farm_id=markets.farm_id, markets=len(markets.markets))
+        return markets
+
+    def replace_markets(self, markets: dto.Markets) -> dto.Markets:
+        """Intelligence modules call this when a labelled or live snapshot should replace stored quotes."""
+        with self.store.transaction():
+            self.get_farm(markets.farm_id)
+            for _, entity_id, _ in self.store.list("market", markets.farm_id):
+                self.store.delete("market", markets.farm_id, entity_id)
+            self._write_markets(markets)
+        log_event("markets.replaced", farm_id=markets.farm_id, markets=len(markets.markets))
+        return markets
+
+    def get_plan(self, plan_id: str) -> dto.HarvestPlan:
+        found = self.store.find("plan", plan_id)
+        if found is None:
+            raise NotFound(f"Plan {plan_id} was not found")
+        return dto.HarvestPlan.model_validate_json(found[1])
+
+    def insert_plan(self, plan: dto.HarvestPlan) -> dto.HarvestPlan:
+        self.get_farm(plan.farm_id)
+        if self.store.find("plan", plan.id) is not None:
+            raise Conflict(f"Plan {plan.id} already exists")
+        with self.store.transaction():
+            self.store.put("plan", plan.farm_id, plan.id, dumps(plan), 0, overwrite=False)
+        log_event("plan.created", plan_id=plan.id, farm_id=plan.farm_id, status=plan.status, source=plan.source)
+        return plan
+
+    def approve_plan(self, plan_id: str, farm_id: str) -> dto.HarvestPlan:
+        plan = self.get_plan(plan_id)
+        if plan.farm_id != farm_id:
+            raise Conflict("Plan belongs to another farm")
+        if plan.status == "approved":
+            return plan
+        approved = plan.model_copy(update={"status": "approved"})
+        with self.store.transaction():
+            self.store.put("plan", plan.farm_id, plan.id, dumps(approved), 0, overwrite=True)
+        log_event("plan.approved", plan_id=plan.id, farm_id=farm_id)
+        return approved
+
+    def get_simulation(self, request: dto.SimulateRequest) -> dto.Simulation:
+        found = self.store.find("simulation", simulation_key(request))
+        if found is None:
+            raise NotFound("Simulation was not found")
+        return dto.Simulation.model_validate_json(found[1])
+
+    def insert_simulation(self, simulation: dto.Simulation) -> dto.Simulation:
+        key = simulation_key(simulation.request)
+        found = self.store.find("simulation", key)
+        if found is not None:
+            stored = dto.Simulation.model_validate_json(found[1])
+            if stored == simulation:
+                return stored
+            raise Conflict("A different simulation is already stored for this request")
+        with self.store.transaction():
+            self.store.put(
+                "simulation",
+                simulation.request.farm_id,
+                key,
+                dumps(simulation),
+                0,
+                overwrite=False,
+            )
+        log_event("simulation.created", farm_id=simulation.request.farm_id, source=simulation.source)
+        return simulation
+
+    def wipe_farm(self, farm_id: str) -> None:
+        with self.store.transaction():
+            self.store.delete_farm(farm_id)
+
+    def _crop_rows(self, farm_id: str) -> list[tuple[int, str, str]]:
+        if self.store.get("farm", farm_id, farm_id) is None:
+            raise NotFound(f"Farm {farm_id} was not found")
+        return self.store.list("crop", farm_id)
+
+    def _reject_duplicate_name(
+        self,
+        rows: list[tuple[int, str, str]],
+        name: str,
+        allowed_id: str | None,
+    ) -> None:
+        for _, entity_id, payload in rows:
+            if entity_id == allowed_id:
+                continue
+            existing = dto.Crop.model_validate_json(payload)
+            if existing.name.casefold() == name.casefold():
+                raise Conflict("A crop with this name already exists")
+
+    def _write_markets(self, markets: dto.Markets) -> None:
+        self.store.put(
+            "markets_meta",
+            markets.farm_id,
+            "meta",
+            dump({"as_of": markets.as_of.isoformat()}),
+            0,
+            overwrite=True,
+        )
+        seen: set[str] = set()
+        for index, market in enumerate(markets.markets):
+            if market.id in seen:
+                raise Conflict(f"Market {market.id} is duplicated")
+            seen.add(market.id)
+            self.store.put("market", markets.farm_id, market.id, dumps(market), index, overwrite=True)
