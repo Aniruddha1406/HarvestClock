@@ -1,4 +1,5 @@
 import json
+import pytest
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -92,6 +93,10 @@ def test_demo_simulation_matches_frozen_paise():
     farm, markets, _ = example()
     req = fixture("simulate.request.json", SimulateRequest)
     expected = json.loads((FIXTURES / "simulate.response.json").read_bytes())
+    # Frozen v1 example prices a farm containing just the tomato lot.
+    farm.crops = [c for c in farm.crops if c.id == req.crop_id]
+    for market in markets.markets:
+        market.quotes = [q for q in market.quotes if q.crop_id == req.crop_id]
     for name, result in simulate(farm, markets, req).items():
         assert result.status == "optimal"
         for key in ["revenue", "cost", "net"]:
@@ -105,3 +110,70 @@ def test_demo_farm():
     assert sum(result.unharvested_kg.values()) == 0
     assert sum(sum(d.harvested_kg.values()) for d in result.schedule) == 4900
     assert result.amounts_paise["net"] >= 15180000
+    assert result.objective_bound_paise >= result.amounts_paise["net"]
+
+
+def free(**kwargs):
+    return Tariff(harvest_paise_per_kg=0, transport_paise_per_kg=0, **kwargs)
+
+
+def test_zero_workers_and_storage():
+    farm, markets, req = tiny()
+    farm.resources.workers = 0
+    farm.resources.storage.capacity_kg = 0
+    assert solve(farm, markets, req, tariff=free()).unharvested_kg == {"potato": 5}
+    result = solve(farm, markets, req, tariff=free(), require_full_harvest=True)
+    assert result.status == "infeasible" and "potato" in result.conflicts[0]
+    farm.resources.workers = 2
+    result = solve(farm, markets, req, tariff=free())
+    assert result.schedule[0].sales_kg["m0"] == {"potato": 5}
+
+
+def test_competing_crops_share_workers_and_trips():
+    farm, markets, req = tiny()
+    req.through = D
+    farm.resources.workers = 2
+    crop = farm.crops[0].model_copy(update={"id": "peas", "kg_per_worker_day": 2})
+    farm.crops.append(crop)
+    market = markets.markets[0]
+    market.quotes[0].demand_kg = 2
+    markets.markets.append(market.model_copy(update={"id": "other", "quotes": [
+        market.quotes[0].model_copy(update={"crop_id": "peas", "price_paise_per_kg": 19, "demand_kg": 5})]}))
+    policy = free(payload_kg=3, max_trips_per_day=1, dispatch_paise_per_trip=3)
+    result = solve(farm, markets, req, tariff=policy)
+    assert result.schedule[0].sales_kg == {"m0": {}, "other": {"peas": 3}}
+    assert result.schedule[0].workers == {"potato": 0, "peas": 2}
+    assert result.amounts_paise["net"] == 54
+    assert solve(farm, markets, req, tariff=policy, require_full_harvest=True).status == "infeasible"
+
+
+def test_batch_expiry_prevents_relabelling_old_inventory():
+    farm, markets, req = tiny()
+    crop = farm.crops[0]
+    crop.window_end = req.through
+    req.through += timedelta(days=1)
+    crop.kg_per_worker_day = 2
+    farm.resources.workers = 1
+    markets.markets[0].quotes = [markets.markets[0].quotes[1].model_copy(update={"day": req.through})]
+    result = solve(farm, markets, req, tariff=free(shelf_life_days={"potato": 2}))
+    assert result.schedule[-1].batches == {("potato", crop.window_end): (2, 0)}
+    assert result.unharvested_kg == {"potato": 3}
+    result = solve(farm, markets, req, tariff=free(storage_incompatible={"potato"}))
+    assert result.unharvested_kg == {"potato": 5}
+
+
+def test_weather_and_overnight_losses_and_independent_replay():
+    from .validation import validate_result
+    farm, markets, req = tiny()
+    markets.markets[0].quotes.pop(0)
+    farm.resources.storage.capacity_kg = 5
+    tariff = free(weather_yield_loss_pct={("potato", D): 20}, overnight_spoilage_pct={"potato": 25})
+    result = solve(farm, markets, req, tariff=tariff, require_full_harvest=True)
+    first, last = result.schedule
+    assert first.weather_loss_kg == {"potato": 1} and first.storage_used_kg == 4
+    assert last.transport_used_kg == 3 and last.spoilage_kg == {"potato": 1}
+    assert result.unsold_kg == {"potato": 2}
+    assert result.amounts_paise["net"] == 60 - 8
+    last.sales_kg["m0"]["potato"] += 1
+    with pytest.raises(ValueError, match="reconciliation"):
+        validate_result(result, farm, markets, req, tariff, True)

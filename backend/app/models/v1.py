@@ -165,6 +165,11 @@ class SimulateRequest(DTO):
     market_id: Id
     as_of: date
     compare_day: date
+    expected_price_paise_per_kg: Amount | None = None
+    transportation_cost_paise_per_kg: Amount | None = None
+    storage_cost_paise_per_kg_night: Amount | None = None
+    weather_loss_pct: int | None = Field(default=None, ge=0, le=100)
+    labour_availability: Amount | None = None
 
     @model_validator(mode="after")
     def ordered(self) -> Self:

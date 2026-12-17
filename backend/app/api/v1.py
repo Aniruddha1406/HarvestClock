@@ -33,6 +33,8 @@ def _call(action):
         raise HTTPException(404, str(exc)) from exc
     except Conflict as exc:
         raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 @pending.post("/farms", operation_id="create_farm", status_code=201)
