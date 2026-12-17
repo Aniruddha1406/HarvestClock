@@ -50,7 +50,7 @@ def test_operation(path, method, op):
     }
     if name in exact:
         assert result.status_code == 200 and result.json() == response
-    elif name in {"optimize", "simulate"}:
+    elif name in {"optimize", "simulate", "replan"}:
         assert result.status_code == 200
         validate(result.json(), next(v for k, v in op["responses"].items() if k.startswith("2")))
     elif name == "create_farm":
@@ -98,6 +98,29 @@ def test_demo_schedule(operation):
     for key, total in plan["totals"].items():
         assert total == sum(a[key] for a in plan["allocations"])
     assert plan["totals"]["cost_paise"] <= resources["operating_budget_paise"]
+
+
+def test_replan_applies_crisis_on_event_day_and_preserves_original_plan():
+    repo = get_repository()
+    restore_demo(repo)
+    request = fixture("replan", "request")
+    current = repo.get_plan(request["plan_id"])
+    farm = repo.get_farm(request["farm_id"])
+
+    result = CLIENT.post("/api/v1/crisis/replan", json=request)
+
+    assert result.status_code == 200
+    revised = result.json()["plan"]
+    assert revised["id"] != current.id
+    assert repo.get_plan(current.id) == current
+    event = request["event"]
+    event_workers = sum(
+        row["workers"] for row in revised["allocations"]
+        if row["harvest_day"] == event["day"]
+    )
+    remaining_workers = farm.resources.workers * (100 - event["unavailable_pct"]) // 100
+    assert event_workers <= remaining_workers
+    assert any(row["harvest_day"] != event["day"] for row in revised["allocations"])
 
 
 def test_reject_invalid_window_and_fractional_budget():

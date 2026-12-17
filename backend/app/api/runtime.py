@@ -30,6 +30,7 @@ from ..optimizer.profit import Tariff
 from ..optimizer.scheduler import SolverResult, solve
 from ..optimizer.simulator import simulate as run_lot_simulation
 from .integrations import register_intelligence, register_optimizer
+from .optimizer_adapter import OptimizerService
 
 _weather_service: WeatherService | None = None
 _market_provider: AgmarknetMarketProvider | None = None
@@ -448,8 +449,7 @@ class IntegratedOptimizer:
         markets: dto.Markets,
         current: dto.HarvestPlan,
     ) -> dto.OptimizationResult:
-        del request, farm, markets, current
-        raise HTTPException(501, "Contract only")
+        return OptimizerService().replan(request, farm, markets, current)
 
 
 def register_default_integrations() -> None:

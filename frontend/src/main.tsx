@@ -250,13 +250,39 @@ export function App() {
   return <>{error && <div className="global-error" role="alert">{error}<Button variant="ghost" onClick={() => setError("")}>Dismiss</Button></div>}<Routes>
     <Route path="/" element={<Landing demo={() => void demo()} busy={busy} error={error} preview={preview} data={data}/>}/>
     <Route path="/onboarding" element={<Onboarding choices={preview?.crops} onComplete={async s => { await save(s); navigate("/app/dashboard") }}/>}/>
-    <Route path="/app" element={snapshot ? <Workspace today={today} demo={snapshot.pristine}/> : <Navigate to="/" replace/>}>
+    <Route path="/app" element={snapshot ? <Workspace today={today} mode={mode} onModeChange={handleModeChange}/> : <Navigate to="/" replace/>}>
       <Route index element={<Navigate to="dashboard" replace/>}/>
-      <Route path="dashboard" element={snapshot && <Dashboard snapshot={snapshot} data={data} today={today}/>}/>
+      <Route path="dashboard" element={snapshot && <Dashboard
+        snapshot={snapshot}
+        data={data}
+        today={today}
+        mode={mode}
+        weatherFeed={weatherFeed}
+        planFeed={planFeed}
+        onRefreshWeather={() => void loadLiveFeeds(snapshot.farm.id)}
+        onGeneratePlan={() => void handleGeneratePlan()}
+      />}/>
       <Route path="farm" element={snapshot && <FarmPage snapshot={snapshot} save={save} busy={busy} today={today} data={data}/>}/>
-      <Route path="simulator" element={snapshot && <Simulator snapshot={snapshot} today={today} data={data}/>}/>
+      <Route path="simulator" element={snapshot && (mode === "live"
+        ? <SimulatorPage
+            mode={mode}
+            farmId={snapshot.farm.id}
+            crops={snapshot.farm.crops}
+            markets={marketsFeed.data}
+            today={today}
+            onSimulate={(request: SimulateRequest) => liveApi.simulate(request)}
+          />
+        : <Simulator snapshot={snapshot} today={today} data={data}/>
+      )}/>
+      <Route path="markets" element={snapshot && <MarketsPage
+        mode={mode}
+        crops={snapshot.farm.crops}
+        feed={marketsFeed}
+        today={today}
+        onRefresh={() => void loadLiveFeeds(snapshot.farm.id)}
+      />}/>
       <Route path="calendar" element={<div className="page-stack"><div><p className="eyebrow">Every crop has a window</p><h1>Harvest Calendar</h1><p className="muted">A shared view of harvest days, dispatches and capacity.</p></div><IntegrationSlot kind="harvest-calendar"/></div>}/>
-      {["markets","crisis","assistant"].map((path,i) => <Route key={path} path={path} element={<div className="page-stack"><div><p className="eyebrow">Your intelligence workspace</p><h1>{["Markets","Winter Crisis","AI Assistant"][i]}</h1></div><Card><Empty title={["Understand your markets","Prepare for the unexpected","Grounded answers for your farm"][i]}><p>{["Dated market prices and demand will connect here.","Weather and resource disruptions will connect to replanning here.","Evidence-based explanations will connect here."][i]}</p><span className="badge">Service integration pending</span></Empty></Card></div>}/>)}
+      {["crisis","assistant"].map((path,i) => <Route key={path} path={path} element={<div className="page-stack"><div><p className="eyebrow">Your intelligence workspace</p><h1>{["Winter Crisis","AI Assistant"][i]}</h1></div><Card><Empty title={["Prepare for the unexpected","Grounded answers for your farm"][i]}><p>{["Weather and resource disruptions will connect to replanning here.","Evidence-based explanations will connect here."][i]}</p><span className="badge">Service integration pending</span></Empty></Card></div>}/>)}
     </Route>
     <Route path="*" element={<Empty title="This path is still unplanted"><Button onClick={() => navigate("/")}>Back to home</Button></Empty>}/>
   </Routes></>

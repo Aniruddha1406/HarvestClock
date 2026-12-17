@@ -1,21 +1,14 @@
 import { Link } from "react-router-dom"
 import {
-  ArrowUpRight,
-  Snowflake,
-  Users,
-  Truck,
-  Warehouse,
-  ArrowRight,
-  MapPin,
-  CalendarDays,
-  Leaf,
-  RefreshCw,
   AlertTriangle,
-  Sparkles,
+  ArrowUpRight,
+  Leaf,
+  MapPin,
+  RefreshCw,
+  Snowflake,
 } from "lucide-react"
-import { Empty } from "../components/shared"
 import { Button } from "../components/ui/button"
-import { CropPhoto, FarmTwinSlot, Reveal } from "../components/visuals"
+import { FarmTwinSlot, Reveal } from "../components/visuals"
 import { FarmDigitalTwin } from "../features/farm"
 import {
   dateLabel,
@@ -66,12 +59,24 @@ export function Dashboard({
   const todayRows = plan?.allocations.filter(a => a.harvest_day === today) ?? []
   const usedWorkers = todayRows.reduce((sum, row) => sum + row.workers, 0)
   const usedTruck = plan?.allocations.filter(a => a.sale_day === today).reduce((sum, row) => sum + row.quantity_kg, 0) ?? 0
-  return <div className="page-stack command-centre">
+  return (
+    <div className="page-stack command-centre">
     <Reveal className="page-heading"><div><p className="eyebrow"><span className="status-dot"/> YOUR WINTER WORKSPACE</p><h1>A good day to plan ahead.</h1><p className="muted"><MapPin size={14}/>{farm.name} <span> / </span> {farm.district}, {farm.state}</p></div><Button asChild variant="outline"><Link to="/app/farm">View my farm <ArrowUpRight size={16}/></Link></Button></Reveal>
-    <div className="actions"><Button asChild variant="outline"><Link to="/app/simulator">Compare harvest strategies <ArrowUpRight size={16}/></Link></Button></div>
+    <div className="actions">
+      <Button asChild variant="outline"><Link to="/app/simulator">Compare harvest strategies <ArrowUpRight size={16}/></Link></Button>
+      {mode === "live" && <Button onClick={onGeneratePlan} disabled={planFeed.loading || !farm.crops.length}>
+        {planFeed.loading ? "Generating plan…" : "Generate live plan"}
+      </Button>}
+      {planFeed.error && <p role="alert" className="error">{planFeed.error}</p>}
+    </div>
+    {weatherStale && <div className="notice" role="status"><AlertTriangle size={15}/> Weather is from {dateLabel(weather!.as_of)} (stale relative to {today}).</div>}
     <div className="command-overview">
-      <Reveal className="returns-panel"><div className="section-top"><span>THE BIGGER PICTURE</span><Leaf size={22} strokeWidth={1.2}/></div><h2>Estimated net returns</h2><strong className={"returns-number " + (!plan ? "no-plan" : "")}>{plan ? money(plan.totals.net_paise) : "Awaiting plan"}</strong><p>{plan ? "Illustrative plan · not a live estimate" : "A fresh backend plan is needed"}</p><div className="returns-bottom"><div><span>Approaching harvest</span><strong>{approaching.length} <small>crop lots</small></strong></div><div><span>Operating budget</span><strong>{money(farm.resources.operating_budget_paise)}</strong></div><Link to="/app/calendar" aria-label="View harvest plan"><ArrowUpRight size={23}/></Link></div></Reveal>
-      <Reveal className="winter-outlook" delay={0.08}><img src="/images/winter.webp" alt="" width="600" height="400" loading="lazy"/><div className="weather-content"><div className="section-top"><span>WINTER WATCH</span><Snowflake size={20}/></div>{data && snapshot.pristine ? <><div className="weather-temperature"><strong>{data.weather.days[0]?.min_temp_c}°</strong><div><span>Minimum temperature</span><span>{dateLabel(data.weather.as_of)} · Synthetic forecast</span></div></div><div className="weather-days">{data.weather.days.slice(0,3).map(day => <div key={day.day}><span>{dateLabel(day.day)}</span><Snowflake size={16}/><strong>{day.min_temp_c}°</strong><small>Frost {day.frost_risk_pct}%</small><small>Rain {day.rain_mm} mm</small></div>)}</div></> : <div className="weather-empty"><h3>Weather not connected</h3><p>Your location forecast will appear here.</p></div>}</div></Reveal>
+      <Reveal className="returns-panel"><div className="section-top"><span>THE BIGGER PICTURE</span><Leaf size={22} strokeWidth={1.2}/></div><h2>Estimated net returns</h2><strong className={"returns-number " + (!plan ? "no-plan" : "")}>{plan ? money(plan.totals.net_paise) : "Awaiting plan"}</strong><p>{plan ? (mode === "live" ? "Live backend plan" : "Illustrative plan · not a live estimate") : "A fresh backend plan is needed"}</p><div className="returns-bottom"><div><span>Approaching harvest</span><strong>{approaching.length} <small>crop lots</small></strong></div><div><span>Operating budget</span><strong>{money(farm.resources.operating_budget_paise)}</strong></div><Link to="/app/calendar" aria-label="View harvest plan"><ArrowUpRight size={23}/></Link></div>{plan && <p className="muted">Today: {usedWorkers} workers · {usedTruck.toLocaleString("en-IN")} kg dispatched</p>}</Reveal>
+      <Reveal className="winter-outlook" delay={0.08}><img src="/images/winter.webp" alt="" width="600" height="400" loading="lazy"/><div className="weather-content"><div className="section-top"><span>WINTER WATCH</span><Snowflake size={20}/>{mode === "live" && <Button variant="ghost" aria-label="Refresh weather" onClick={onRefreshWeather} disabled={weatherFeed.loading}><RefreshCw size={15}/></Button>}</div>{weather?.days.length ? <><div className="weather-temperature"><strong>{weather.days[0]?.min_temp_c}°</strong><div><span>Minimum temperature</span><span>{dateLabel(weather.as_of)} · {weather.source}</span></div></div><div className="weather-days">{weather.days.slice(0,3).map(day => <div key={day.day}><span>{dateLabel(day.day)}</span><Snowflake size={16}/><strong>{day.min_temp_c}°</strong><small>Frost {day.frost_risk_pct}%</small><small>Rain {day.rain_mm} mm</small></div>)}</div></> : weatherFeed.error ? <div className="weather-empty"><h3>Weather unavailable</h3><p role="alert">{weatherFeed.error}</p></div> : <div className="weather-empty"><h3>Weather not connected</h3><p>Your location forecast will appear here.</p></div>}</div></Reveal>
+    </div>
+    <FarmTwinSlot farmName={farm.name} crops={farm.crops.length}>
+      <FarmDigitalTwin farm={farm} asOf={today} plan={plan} weather={weather}/>
+    </FarmTwinSlot>
     </div>
   )
 }

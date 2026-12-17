@@ -189,6 +189,11 @@ def simulate(body: dto.SimulateRequest, repo: FarmRepository = Depends(get_repos
 
     def run() -> dto.Simulation:
         farm = repo.get_farm(body.farm_id)
+        if farm.source == "demo":
+            try:
+                return repo.get_simulation(body)
+            except NotFound:
+                pass
         markets, market_report = _resolve_markets_for_planning(farm, body.as_of, repo)
         if isinstance(optimizer, IntegratedOptimizer):
             result = optimizer.simulate(body, farm, markets, market_report=market_report)
