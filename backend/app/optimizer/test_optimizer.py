@@ -55,6 +55,30 @@ def test_inventory_and_profit():
     assert first.trips == {"m0": 1} and last.trips == {"m0": 2}
 
 
+def test_daily_crisis_limits_apply_only_on_the_event_day():
+    farm, markets, req = tiny()
+    crop = farm.crops[0]
+    crop.window_end = req.through
+    market = markets.markets[0]
+    market.quotes[0].price_paise_per_kg = 2000
+    market.quotes[1].price_paise_per_kg = 1500
+
+    baseline = solve(farm, markets, req)
+    weather_crisis = solve(
+        farm,
+        markets,
+        req,
+        harvest_limits={(crop.id, D): crop.quantity_kg // 2},
+    )
+    worker_crisis = solve(farm, markets, req, daily_resource_limits={D: {"workers": 0}})
+
+    assert baseline.schedule[0].harvested_kg[crop.id] == crop.quantity_kg
+    assert weather_crisis.schedule[0].harvested_kg[crop.id] <= crop.quantity_kg // 2
+    assert weather_crisis.schedule[1].harvested_kg[crop.id] > 0
+    assert worker_crisis.schedule[0].harvested_kg[crop.id] == 0
+    assert worker_crisis.schedule[1].harvested_kg[crop.id] > 0
+
+
 def test_budget_partial_or_infeasible_and_unknown():
     farm, markets, req = tiny()
     farm.resources.operating_budget_paise = 2
