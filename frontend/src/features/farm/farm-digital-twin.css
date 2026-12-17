@@ -1,0 +1,83 @@
+.farm-digital-twin {
+  color: #173a2c;
+  background: #f8f7ed;
+  border: 1px solid #d8dfd0;
+  border-radius: 14px;
+  padding: clamp(12px, 3vw, 24px);
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.farm-digital-twin header h2 { margin: 0 0 4px; color: inherit; }
+.farm-digital-twin p { margin: 0; font-size: .83rem; color: #486455; }
+.farm-map-legend, .farm-map-plots { margin: 0; padding: 0; list-style: none; }
+.farm-map-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-block: 18px 12px; }
+.farm-map-legend li { display: flex; gap: 6px; align-items: center; font-size: .75rem; }
+.farm-map-swatch { width: 13px; height: 13px; border-radius: 3px; border: 1px solid var(--plot-stroke, #647066); background: var(--plot-fill, #e5e8e2); }
+.farm-map-simulated, .farm-map-plot .farm-map-simulation-label {
+  color: #512246;
+  background: repeating-linear-gradient(135deg, #fcf2fa 0 4px, #ecd3e5 4px 7px);
+  border: 1px solid #865178;
+}
+
+.farm-digital-twin [data-status="healthy"] { --plot-fill: #dcebd3; --plot-stroke: #4a7948; }
+.farm-digital-twin [data-status="approaching"] { --plot-fill: #f6e9b1; --plot-stroke: #89721e; }
+.farm-digital-twin [data-status="harvest"] { --plot-fill: #f8dbba; --plot-stroke: #a85b2a; }
+.farm-digital-twin [data-status="risk"] { --plot-fill: #f6d6d2; --plot-stroke: #a1464e; }
+.farm-digital-twin [data-status="complete"] { --plot-fill: #d7e9f2; --plot-stroke: #386a86; }
+.farm-digital-twin [data-status="unknown"] { --plot-fill: #e5e8e2; --plot-stroke: #647066; }
+
+.farm-map-plots {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  background: #d5ddc9;
+  border: 1px solid #becab2;
+  border-radius: 12px;
+  padding: 8px;
+}
+.farm-map-plots > li { min-width: 0; }
+.farm-map-plot {
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: left;
+  color: #173a2c;
+  background: var(--plot-fill);
+  border: 1px solid var(--plot-stroke);
+  border-radius: 8px;
+  font-size: .75rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.farm-map-plot[aria-expanded="true"] { box-shadow: inset 0 0 0 2px #173a2c; }
+.farm-map-plot:focus-visible { outline: 3px solid #173a2c; outline-offset: 2px; }
+.farm-map-plot-name { font-size: .95rem; font-weight: 800; }
+.farm-map-plot-status, .farm-map-simulation-label, .farm-map-demo {
+  font-weight: 700;
+  border-radius: 4px;
+  background: #fffffff0;
+  padding: 2px 5px;
+}
+.farm-map-demo { font-size: .68rem; }
+.farm-plot-terrain { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; color: var(--plot-stroke); opacity: .16; pointer-events: none; }
+.farm-map-details { margin-top: 12px; padding: 12px; background: #fffdf5; border: 1px solid #d8dfd0; border-radius: 8px; overflow-wrap: anywhere; }
+.farm-map-details h3, .farm-map-details h4 { margin: 0 0 8px; }
+.farm-map-details dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 6px 12px; margin: 0 0 8px; font-size: .8rem; }
+.farm-map-details dt { font-weight: 700; }
+.farm-map-details dd { margin: 0; }
+.farm-map-details ul { padding-inline-start: 20px; margin: 0; font-size: .8rem; }
+.farm-map-details h4 { margin-top: 8px; }
+
+@container (max-width: 270px) {
+  .farm-map-details dl { grid-template-columns: minmax(0, 1fr); }
+  .farm-map-details dd { margin-bottom: 4px; }
+}
