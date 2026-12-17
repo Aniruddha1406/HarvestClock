@@ -6,6 +6,8 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
+from backend.app.database.factory import get_repository
+from backend.app.database.seed import restore_demo
 from backend.app.main import app
 from backend.app.models import v1
 
@@ -39,10 +41,22 @@ def test_operation(path, method, op):
         validate(body, op["requestBody"])
     response = fixture(name)
     validate(response, next(v for k, v in op["responses"].items() if k.startswith("2")))
+    restore_demo(get_repository())
     url = path.format(id="plan-1" if "/plans/" in path else "wb-01", farm_id="wb-01", crop_id="potato")
     result = CLIENT.request(method, url, json=body)
-    if name == "health":
+    exact = {
+        "health", "get_farm", "get_resources", "replace_resources", "replace_crop",
+        "delete_crop", "get_markets", "get_plan", "approve_plan",
+    }
+    if name in exact:
         assert result.status_code == 200 and result.json() == response
+    elif name == "create_farm":
+        assert result.status_code == 201
+        created = result.json()
+        assert created["crops"] == [] and created["name"] == body["name"]
+        assert created["id"] != response["id"]
+    elif name == "add_crop":
+        assert result.status_code == 409
     else:
         assert result.status_code == 501
 

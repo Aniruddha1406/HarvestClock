@@ -150,3 +150,46 @@ p { font-size: 14px; line-height: 1.75; }
   .public-header nav .button { font-size: 9px; padding-inline: 10px; }
 }
 @media(prefers-reduced-motion:reduce) { *, *::before, *::after { animation: none!important; transition: none!important; scroll-behavior: auto!important; } }
+@import "@fontsource-variable/fraunces";
+:root { --forest:#073e28; --leaf:#397358; --ivory:#f8f5eb; --amber:#edb92d; --frost:#b8d5e3; --line:#d8dece; --muted:#567064; }
+body { background:#f8f5eb; color:#123f32; }
+.reference-hero { min-height:calc(100vh - 92px); display:grid; grid-template-columns:46% 54%; gap:0; align-items:center; padding:26px 5% 58px; max-width:1920px; margin:auto; position:relative; }
+.reference-copy { padding-right:5%; position:relative; z-index:1; }
+.reference-copy .hero-kicker { display:inline-flex; border:1px solid #aabf9e; border-radius:100px; padding:10px 17px; color:#073e28; background:#f8f5eb; font-size:10px; letter-spacing:.14em; }
+.reference-copy .hero-kicker span { width:8px; height:8px; background:#edb92d; }
+.reference-copy h1 { font:400 clamp(70px,6.3vw,126px)/.96 "Fraunces Variable",Georgia,serif; letter-spacing:-.058em; color:#073e28; margin:26px 0 30px; }
+.reference-copy h1 em { font-weight:400; color:#d7a521; position:relative; white-space:nowrap; }
+.reference-copy h1 em::after { content:""; position:absolute; height:5px; background:#edb92d; width:90%; left:4%; bottom:-4px; border-radius:50%; transform:rotate(-2deg); }
+.reference-copy .hero-promise { color:#567064; font-size:clamp(15px,1.2vw,20px); line-height:1.5; margin-bottom:30px; }
+.reference-copy .hero-promise strong { color:#123f32; font-weight:700; }
+.reference-copy .button { border-radius:100px; padding:14px 23px; font-size:13px; min-height:50px; }
+.reference-copy .button-primary { background:#edb92d; color:#073e28; }
+.reference-copy .button-outline { border-color:#073e28; background:#f8f5eb; }
+.hero-features { display:flex; gap:18px; flex-wrap:wrap; margin-top:58px; color:#315c48; font-size:11px; }
+.hero-features span { display:flex; gap:8px; align-items:center; border-right:1px solid #d8dece; padding-right:18px; }
+.hero-features span:last-child { border:0; }
+.reference-photo { position:relative; height:min(76vw,820px); max-height:calc(100vh - 110px); min-height:560px; padding:8px; background:#fffdf7; border-radius:42% 42% 32px 32px; box-shadow:0 20px 42px #173d261c; }
+.reference-photo>img { width:100%; height:100%; object-fit:cover; object-position:center; border-radius:42% 42% 24px 24px; }
+.hero-leaf { position:absolute; right:-30px; top:8px; color:#397358; }
+.photo-context { position:absolute; left:-28px; bottom:18px; background:#fffdf7e8; backdrop-filter:blur(12px); border:1px solid #e0e4d5; border-radius:14px; padding:20px 26px; display:flex; flex-direction:column; gap:6px; box-shadow:0 12px 24px #123f3220; }
+.photo-context small { letter-spacing:.16em; color:#397358; font-size:9px; }.photo-context strong { font:22px "Fraunces Variable",Georgia,serif; }.photo-context span { font-size:9px; color:#567064; }
+.landing .principle-strip { display:none; }
+.page-heading h1,.onboarding-main h1 { font-family:"Fraunces Variable",Georgia,serif; font-weight:450; }
+@media(max-width:1200px) { .reference-copy h1 { font-size:clamp(58px,6.1vw,82px); }.reference-photo { min-height:500px; }.hero-features { margin-top:36px; } }
+@media(max-width:760px) { .reference-hero { display:flex; flex-direction:column; align-items:stretch; padding:22px 20px 50px; gap:34px; }.reference-copy { padding:0; }.reference-copy h1 { font-size:clamp(54px,11.9vw,80px); }.reference-copy .hero-promise { font-size:15px; }.reference-copy .hero-promise br { display:none; }.reference-copy .actions { gap:10px; }.reference-copy .button { font-size:11px; padding:12px 15px; min-height:48px; }.hero-features { margin-top:32px; gap:11px; font-size:10px; }.hero-features span { padding-right:10px; }.reference-photo { height:480px; min-height:0; max-height:none; }.hero-leaf { right:2px; top:-38px; }.photo-context { left:15px; bottom:15px; padding:14px 18px; }.photo-context strong { font-size:19px; } }
+@media(max-width:390px) { .reference-copy h1 { font-size:clamp(49px,12.3vw,59px); }.reference-copy .actions { flex-wrap:wrap; }.reference-copy .button { width:auto; }.hero-features span { border:0; }.reference-photo { height:390px; } }
+.reference-copy .hero-promise strong { display:inline-block; margin-bottom:3px; }
+
+/* Shared topographic artwork from the supplied visual reference. */
+.landing, .onboarding, .workspace-body {
+  background-color: var(--ivory);
+  background-image: linear-gradient(#f8f5ebdd, #f8f5ebdd), url('/images/contour-lines.jpg');
+  background-size: auto, 560px auto;
+  background-position: center, right top;
+  background-repeat: repeat, repeat;
+}
+.sidebar {
+  background-image: linear-gradient(#073e28e8, #073e28e8), url('/images/contour-lines.jpg');
+  background-size: auto, 410px auto;
+  background-position: center, center top;
+}
