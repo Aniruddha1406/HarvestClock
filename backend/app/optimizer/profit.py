@@ -1,5 +1,6 @@
 """Integer-paise accounting shared by model building and solution reporting."""
 from datetime import date
+from typing import Annotated
 from ortools.sat.python import cp_model
 from pydantic import Field
 from ..models.v1 import DTO, Amount, Positive
@@ -11,6 +12,11 @@ class Tariff(DTO):
     transport_paise_per_kg: Amount = 100
     dispatch_paise_per_trip: Amount = 0
     payload_kg: Positive | None = None
+    max_trips_per_day: Amount | None = None
+    storage_incompatible: frozenset[str] = frozenset()
+    shelf_life_days: dict[str, Positive] = Field(default_factory=dict)
+    overnight_spoilage_pct: dict[str, Annotated[int, Field(strict=True, ge=0, le=100)]] = Field(default_factory=dict)
+    weather_yield_loss_pct: dict[tuple[str, date], Annotated[int, Field(strict=True, ge=0, le=100)]] = Field(default_factory=dict)
     weather_paise_per_harvested_kg: dict[tuple[str, date], Amount] = Field(default_factory=dict)
 
 

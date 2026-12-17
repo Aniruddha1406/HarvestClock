@@ -14,6 +14,16 @@ class Decisions:
     stored: dict = field(default_factory=dict)
     sold: dict = field(default_factory=dict)
     trips: dict = field(default_factory=dict)
+    batches: dict = field(default_factory=dict)
+    requirements: dict = field(default_factory=dict)
+
+
+def surviving(model, kg, loss_pct, limit, name):
+    if not loss_pct:
+        return kg
+    result = model.new_int_var(0, limit, name)
+    model.add_division_equality(result, kg * (100 - loss_pct), 100)
+    return result
 
 
 def capacity_units(model, quantity, rate, available, name):
@@ -31,8 +41,12 @@ def build(farm: Farm, markets: Markets, request: OptimizeRequest, tariff: Tariff
     crops = {crop.id: crop for crop in farm.crops}
     if len(crops) != len(farm.crops) or len({m.id for m in markets.markets}) != len(markets.markets):
         raise ValueError("Duplicate crop or market ID")
-    if any(cid not in crops for cid, _ in tariff.weather_paise_per_harvested_kg):
-        raise ValueError("Unknown crop in weather-loss input")
+    configured = (set(tariff.storage_incompatible) | tariff.shelf_life_days.keys()
+                  | tariff.overnight_spoilage_pct.keys()
+                  | {cid for cid, _ in tariff.weather_paise_per_harvested_kg}
+                  | {cid for cid, _ in tariff.weather_yield_loss_pct})
+    if configured - crops.keys():
+        raise ValueError("Unknown crop in planning assumptions")
     days = [request.as_of + timedelta(days=i) for i in range((request.through - request.as_of).days + 1)]
     model = cp_model.CpModel()
     v = Decisions()
@@ -66,10 +80,28 @@ def build(farm: Farm, markets: Markets, request: OptimizeRequest, tariff: Tariff
                                                     resource.truck_kg_per_day), f"sold_{sale_key}")
                     deliveries.append(sold)
                     v.sold[sale_key] = sold
-            opening = v.stored[cid, days[i - 1]] if i else 0
-            model.add(closing == opening + harvested - sum(deliveries))
-            if day == days[-1]:
-                model.add(closing == 0)
+            batch_sales, batch_stocks = [], []
+            for birth in days[:i + 1]:
+                if not crop.window_start <= birth <= crop.window_end:
+                    continue
+                age = (day - birth).days
+                life = tariff.shelf_life_days.get(cid, len(days))
+                if age >= life or (age and cid in tariff.storage_incompatible):
+                    continue
+                prior = v.batches[cid, birth, days[i - 1]][1] if age else harvested
+                loss = (tariff.overnight_spoilage_pct.get(cid, 0) if age else
+                        tariff.weather_yield_loss_pct.get(key, 0))
+                available = surviving(model, prior, loss, crop.quantity_kg, f"usable_{cid}_{birth}_{day}")
+                can_store = day < days[-1] and age + 1 < life and cid not in tariff.storage_incompatible
+                stock = model.new_int_var(0, min(resource.storage.capacity_kg, crop.quantity_kg)
+                                          if can_store else 0, f"stock_{cid}_{birth}_{day}")
+                sold = model.new_int_var(0, crop.quantity_kg, f"dispatch_{cid}_{birth}_{day}")
+                model.add(stock + sold == available)
+                v.batches[cid, birth, day] = sold, stock
+                batch_sales.append(sold)
+                batch_stocks.append(stock)
+            model.add(sum(batch_sales) == sum(deliveries))
+            model.add(closing == sum(batch_stocks))
         sold_today = {key: var for key, var in v.sold.items() if key[2] == day}
         for market in markets.markets:
             load = sum(var for (_, mid, _), var in sold_today.items() if mid == market.id)
@@ -80,6 +112,8 @@ def build(farm: Farm, markets: Markets, request: OptimizeRequest, tariff: Tariff
         inventory = sum(v.stored[cid, day] for cid in crops)
         model.add(inventory <= resource.storage.capacity_kg)
         shipped = sum(sold_today.values())
+        if tariff.max_trips_per_day is not None:
+            model.add(sum(v.trips[m.id, day] for m in markets.markets) <= tariff.max_trips_per_day)
         model.add(shipped <= resource.truck_kg_per_day)
         revenue = sum(sales_revenue(var, quotes[key].price_paise_per_kg)
                       for key, var in sold_today.items())
@@ -91,7 +125,12 @@ def build(farm: Farm, markets: Markets, request: OptimizeRequest, tariff: Tariff
                 for cid in crops), tariff)
     for cid, crop in crops.items():
         picked = sum(v.harvest[cid, day] for day in days)
-        model.add(picked == crop.quantity_kg if require_full_harvest else picked <= crop.quantity_kg)
+        model.add(picked <= crop.quantity_kg)
+        if require_full_harvest:
+            required = model.new_bool_var(f"full_{cid}")
+            model.add(picked == crop.quantity_kg).only_enforce_if(required)
+            model.add_assumption(required)
+            v.requirements[required.index] = cid
     model.add(sum(cash_cost(terms) for terms in costs.values()) <= resource.operating_budget_paise)
     model.maximize(sum(net_return(terms) for terms in costs.values()))
     return model, v, costs
