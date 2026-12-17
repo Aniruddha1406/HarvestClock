@@ -5,7 +5,7 @@ Foundation snapshot · 17 December 2026
 | Agent | Status | Next checkpoint |
 | --- | --- | --- |
 | A0 | Foundation complete | Review P0 integrations against v1 |
-| A1 | Scaffold ready | Build navigation and onboarding from fixture preview |
+| A1 | Visual redesign complete. Typecheck, lint, production build and 6 browser scenarios passed. Landing, dashboard, crops and onboarding inspected at desktop, tablet and mobile sizes. | A2 digital-twin/calendar wrappers ready. A3 API adapter, area and inventory integration pending. Crop weather risk remains unassessed. See frontend/README.md. |
 | A2 | Fixtures ready | Link SVG plots to dated calendar rows |
 | A3 | Health live locally, other routes stubbed | Implement repository and farm CRUD |
 | A4 | Reference outputs ready | Test constraints and simulation arithmetic |
