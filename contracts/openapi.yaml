@@ -1162,6 +1162,41 @@ components:
           type: string
           format: date
           title: Compare Day
+        expected_price_paise_per_kg:
+          anyOf:
+          - type: integer
+            maximum: 9007199254740991.0
+            minimum: 0.0
+          - type: 'null'
+          title: Expected Price Paise Per Kg
+        transportation_cost_paise_per_kg:
+          anyOf:
+          - type: integer
+            maximum: 9007199254740991.0
+            minimum: 0.0
+          - type: 'null'
+          title: Transportation Cost Paise Per Kg
+        storage_cost_paise_per_kg_night:
+          anyOf:
+          - type: integer
+            maximum: 9007199254740991.0
+            minimum: 0.0
+          - type: 'null'
+          title: Storage Cost Paise Per Kg Night
+        weather_loss_pct:
+          anyOf:
+          - type: integer
+            maximum: 100.0
+            minimum: 0.0
+          - type: 'null'
+          title: Weather Loss Pct
+        labour_availability:
+          anyOf:
+          - type: integer
+            maximum: 9007199254740991.0
+            minimum: 0.0
+          - type: 'null'
+          title: Labour Availability
       additionalProperties: false
       type: object
       required:
