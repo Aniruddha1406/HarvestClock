@@ -297,3 +297,228 @@ def test_optimize_and_simulate_live_and_missing_inputs(client: TestClient):
     )
     assert bad_sim.status_code == 422
     assert "missing market quotes" in bad_sim.json()["detail"].lower()
+
+
+def _seed_live_providers(today: date, tomorrow: date) -> None:
+    set_weather_service(
+        WeatherService(
+            OpenMeteoConfig(max_retries=0, cache_ttl_seconds=0),
+            http_get=lambda u, p, t: (200, _open_meteo_payload(today, days=3)),
+        )
+    )
+    set_market_provider(
+        AgmarknetMarketProvider(
+            AgmarknetConfig(api_key="test-key", max_retries=0, cache_ttl_seconds=0),
+            http_get=lambda u, p, t: (
+                200,
+                {
+                    "records": [
+                        {
+                            "state": "West Bengal",
+                            "district": "Nadia",
+                            "market": "Krishnagar",
+                            "commodity": "Tomato",
+                            "arrival_date": today.strftime("%d/%m/%Y"),
+                            "modal_price": "2800",
+                        },
+                        {
+                            "state": "West Bengal",
+                            "district": "Nadia",
+                            "market": "Krishnagar",
+                            "commodity": "Tomato",
+                            "arrival_date": tomorrow.strftime("%d/%m/%Y"),
+                            "modal_price": "3200",
+                        },
+                        {
+                            "state": "West Bengal",
+                            "district": "Nadia",
+                            "market": "Krishnagar",
+                            "commodity": "Potato",
+                            "arrival_date": today.strftime("%d/%m/%Y"),
+                            "modal_price": "2100",
+                        },
+                        {
+                            "state": "West Bengal",
+                            "district": "Nadia",
+                            "market": "Krishnagar",
+                            "commodity": "Potato",
+                            "arrival_date": tomorrow.strftime("%d/%m/%Y"),
+                            "modal_price": "2300",
+                        },
+                    ]
+                },
+            ),
+        )
+    )
+
+
+def test_plan_persistence_approval_and_simulation_isolation(client: TestClient):
+    farm_id, crops = _create_live_farm(client, with_crops=True)
+    tomato_id = next(c["id"] for c in crops if c["name"] == "Tomato")
+    today = now_ist().date()
+    tomorrow = today + timedelta(days=1)
+    _seed_live_providers(today, tomorrow)
+
+    opt_res = client.post(
+        "/api/v1/optimize",
+        json={"farm_id": farm_id, "as_of": today.isoformat(), "through": tomorrow.isoformat()},
+    )
+    assert opt_res.status_code == 200
+    plan = opt_res.json()["plan"]
+    plan_id = plan["id"]
+    assert plan["status"] == "draft"
+    assert any(a["revenue_paise"] > 0 and a["net_paise"] == a["revenue_paise"] - a["cost_paise"] for a in plan["allocations"])
+
+    fetched = client.get(f"/api/v1/plans/{plan_id}")
+    assert fetched.status_code == 200
+    assert fetched.json() == plan
+
+    wrong_farm = client.post(f"/api/v1/plans/{plan_id}/approve", json={"farm_id": "wb-01"})
+    assert wrong_farm.status_code == 409
+    assert client.post("/api/v1/plans/missing-plan/approve", json={"farm_id": farm_id}).status_code == 404
+    assert client.get("/api/v1/plans/missing-plan").status_code == 404
+
+    approved = client.post(f"/api/v1/plans/{plan_id}/approve", json={"farm_id": farm_id})
+    assert approved.status_code == 200
+    approved_plan = approved.json()
+    assert approved_plan["status"] == "approved"
+    assert client.get(f"/api/v1/plans/{plan_id}").json() == approved_plan
+
+    # Simulation with overrides must reflect overrides and NEVER overwrite the approved plan.
+    base_sim = client.post(
+        "/api/v1/simulate",
+        json={
+            "farm_id": farm_id,
+            "crop_id": tomato_id,
+            "market_id": "nadia-krishnagar",
+            "as_of": today.isoformat(),
+            "compare_day": tomorrow.isoformat(),
+        },
+    )
+    assert base_sim.status_code == 200
+
+    override_sim = client.post(
+        "/api/v1/simulate",
+        json={
+            "farm_id": farm_id,
+            "crop_id": tomato_id,
+            "market_id": "nadia-krishnagar",
+            "as_of": today.isoformat(),
+            "compare_day": tomorrow.isoformat(),
+            "expected_price_paise_per_kg": 4500,
+            "transportation_cost_paise_per_kg": 50,
+            "storage_cost_paise_per_kg_night": 25,
+            "weather_loss_pct": 10,
+            "labour_availability": 5,
+        },
+    )
+    assert override_sim.status_code == 200
+    assert override_sim.json()["wait"]["net_paise"] != base_sim.json()["wait"]["net_paise"]
+
+    # Approved plan remains untouched.
+    still_approved = client.get(f"/api/v1/plans/{plan_id}")
+    assert still_approved.status_code == 200
+    assert still_approved.json() == approved_plan
+
+    # Subsequent optimize creates a new draft plan without overwriting the approved one.
+    second_opt = client.post(
+        "/api/v1/optimize",
+        json={"farm_id": farm_id, "as_of": today.isoformat(), "through": tomorrow.isoformat()},
+    )
+    assert second_opt.status_code == 200
+    assert second_opt.json()["plan"]["id"] != plan_id
+    assert client.get(f"/api/v1/plans/{plan_id}").json()["status"] == "approved"
+
+
+def test_infeasible_simulate_returns_409(client: TestClient):
+    today = now_ist().date()
+    tomorrow = today + timedelta(days=1)
+    _seed_live_providers(today, tomorrow)
+
+    farm_resp = client.post(
+        "/api/v1/farms",
+        json={
+            "name": "Zero Storage Farm",
+            "state": "West Bengal",
+            "district": "Nadia",
+            "latitude": 23.4,
+            "longitude": 88.5,
+            "timezone": "Asia/Kolkata",
+            "currency": "INR",
+            "resources": {
+                "workers": 6,
+                "truck_kg_per_day": 1000,
+                "storage": {"capacity_kg": 0, "cost_paise_per_kg_day": 100},
+                "operating_budget_paise": 2000000,
+            },
+            "source": "live",
+        },
+    )
+    assert farm_resp.status_code == 201
+    farm_id = farm_resp.json()["id"]
+    crop_resp = client.post(
+        f"/api/v1/farms/{farm_id}/crops",
+        json={
+            "name": "Tomato",
+            "quantity_kg": 400,
+            "window_start": today.isoformat(),
+            "window_end": tomorrow.isoformat(),
+            "kg_per_worker_day": 150,
+            "source": "live",
+        },
+    )
+    assert crop_resp.status_code == 201
+    tomato_id = crop_resp.json()["id"]
+
+    sim_res = client.post(
+        "/api/v1/simulate",
+        json={
+            "farm_id": farm_id,
+            "crop_id": tomato_id,
+            "market_id": "nadia-krishnagar",
+            "as_of": today.isoformat(),
+            "compare_day": tomorrow.isoformat(),
+        },
+    )
+    assert sim_res.status_code == 409
+    assert "infeasible" in sim_res.json()["detail"].lower()
+
+
+def test_demo_routes_and_replan_flow(client: TestClient):
+    assert client.get("/api/v1/weather/wb-01").status_code == 200
+    assert client.get("/api/v1/markets/wb-01").status_code == 200
+    plan_res = client.get("/api/v1/plans/plan-1")
+    assert plan_res.status_code == 200
+    assert plan_res.json()["farm_id"] == "wb-01"
+
+    farm_id, _ = _create_live_farm(client, with_crops=True)
+    today = now_ist().date()
+    tomorrow = today + timedelta(days=1)
+    _seed_live_providers(today, tomorrow)
+
+    opt_res = client.post(
+        "/api/v1/optimize",
+        json={"farm_id": farm_id, "as_of": today.isoformat(), "through": tomorrow.isoformat()},
+    )
+    assert opt_res.status_code == 200
+    plan_id = opt_res.json()["plan"]["id"]
+
+    replan_res = client.post(
+        "/api/v1/crisis/replan",
+        json={
+            "farm_id": farm_id,
+            "plan_id": plan_id,
+            "as_of": today.isoformat(),
+            "through": tomorrow.isoformat(),
+            "event": {
+                "kind": "worker_shortage",
+                "day": today.isoformat(),
+                "affected_crop_ids": [],
+                "unavailable_pct": 50,
+            },
+        },
+    )
+    assert replan_res.status_code == 200
+    new_plan = replan_res.json()["plan"]
+    assert new_plan["id"] != plan_id
+    assert client.get(f"/api/v1/plans/{new_plan['id']}").status_code == 200

@@ -32,6 +32,7 @@ export function Dashboard({
   planFeed,
   onRefreshWeather,
   onGeneratePlan,
+  onApprovePlan,
 }: {
   snapshot: Snapshot
   data: Intelligence | null
@@ -41,6 +42,7 @@ export function Dashboard({
   planFeed: FeedState<OptimizationResult>
   onRefreshWeather: () => void
   onGeneratePlan: () => void
+  onApprovePlan?: (planId: string) => void
 }) {
   const { farm } = snapshot
   const plan =
@@ -67,6 +69,11 @@ export function Dashboard({
       {mode === "live" && <Button onClick={onGeneratePlan} disabled={planFeed.loading || !farm.crops.length}>
         {planFeed.loading ? "Generating plan…" : "Generate live plan"}
       </Button>}
+      {mode === "live" && plan && plan.status === "draft" && onApprovePlan && (
+        <Button variant="outline" onClick={() => onApprovePlan(plan.id)} disabled={planFeed.loading}>
+          Approve plan
+        </Button>
+      )}
       {planFeed.error && <p role="alert" className="error">{planFeed.error}</p>}
     </div>
     {weatherStale && <div className="notice" role="status"><AlertTriangle size={15}/> Weather is from {dateLabel(weather!.as_of)} (stale relative to {today}).</div>}

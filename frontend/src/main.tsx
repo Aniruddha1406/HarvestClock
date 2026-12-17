@@ -27,6 +27,7 @@ import { Button } from "./components/ui/button"
 import "./index.css"
 
 const MODE_KEY = "harvestclock.mode.v1"
+const LIVE_FARM_KEY = "harvestclock.liveFarmId.v1"
 
 function emptyFeed<T>(): FeedState<T> {
   return { data: null, loading: false, error: null, unavailable: false, lastUpdated: null }
@@ -48,7 +49,9 @@ export function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
-  const [liveFarmId, setLiveFarmId] = useState<string>("farm-1")
+  const [liveFarmId, setLiveFarmId] = useState<string>(
+    () => localStorage.getItem(LIVE_FARM_KEY) || "wb-01"
+  )
   const [weatherFeed, setWeatherFeed] = useState<FeedState<WeatherForecast>>(emptyFeed)
   const [marketsFeed, setMarketsFeed] = useState<FeedState<Markets>>(emptyFeed)
   const [planFeed, setPlanFeed] = useState<FeedState<OptimizationResult>>(emptyFeed)
@@ -192,6 +195,7 @@ export function App() {
           resources: value.farm.resources,
           source: "live",
         })
+        localStorage.setItem(LIVE_FARM_KEY, created.id)
         setLiveFarmId(created.id)
         setSnapshot({ farm: created, areaHa: value.areaHa, pristine: false })
       }
@@ -247,6 +251,26 @@ export function App() {
       }))
     }
   }
+
+  async function handleApprovePlan(planId: string) {
+    if (!snapshot || mode !== "live") return
+    setPlanFeed(prev => ({ ...prev, loading: true, error: null }))
+    try {
+      const approved = await liveApi.approvePlan(planId, snapshot.farm.id)
+      setPlanFeed(prev =>
+        prev.data
+          ? { ...prev, loading: false, data: { ...prev.data, plan: approved }, lastUpdated: nowTimeLabel() }
+          : { ...prev, loading: false }
+      )
+    } catch (e) {
+      setPlanFeed(prev => ({
+        ...prev,
+        loading: false,
+        error: e instanceof Error ? e.message : "Could not approve plan.",
+        unavailable: e instanceof ApiError ? e.isUnavailable : false,
+      }))
+    }
+  }
   if (loading) return <div className="loading" role="status"><span className="spinner"/>Preparing your farm workspace…</div>
   return <>{error && <div className="global-error" role="alert">{error}<Button variant="ghost" onClick={() => setError("")}>Dismiss</Button></div>}<Routes>
     <Route path="/" element={<Landing demo={() => void demo()} busy={busy} error={error} preview={preview} data={data}/>}/>
@@ -262,6 +286,7 @@ export function App() {
         planFeed={planFeed}
         onRefreshWeather={() => void loadLiveFeeds(snapshot.farm.id)}
         onGeneratePlan={() => void handleGeneratePlan()}
+        onApprovePlan={planId => void handleApprovePlan(planId)}
       />}/>
       <Route path="farm" element={snapshot && <FarmPage snapshot={snapshot} save={save} busy={busy} today={today} data={data}/>}/>
       <Route path="simulator" element={snapshot && (mode === "live"
