@@ -587,6 +587,16 @@ export interface components {
              * Format: date
              */
             compare_day: string;
+            /** Expected Price Paise Per Kg */
+            expected_price_paise_per_kg?: number | null;
+            /** Transportation Cost Paise Per Kg */
+            transportation_cost_paise_per_kg?: number | null;
+            /** Storage Cost Paise Per Kg Night */
+            storage_cost_paise_per_kg_night?: number | null;
+            /** Weather Loss Pct */
+            weather_loss_pct?: number | null;
+            /** Labour Availability */
+            labour_availability?: number | null;
         };
         /** Simulation */
         Simulation: {

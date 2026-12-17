@@ -29,6 +29,11 @@ def simulation_key(request: dto.SimulateRequest) -> str:
             request.market_id,
             request.as_of.isoformat(),
             request.compare_day.isoformat(),
+            str(request.expected_price_paise_per_kg),
+            str(request.transportation_cost_paise_per_kg),
+            str(request.storage_cost_paise_per_kg_night),
+            str(request.weather_loss_pct),
+            str(request.labour_availability),
         ]
     )
 
