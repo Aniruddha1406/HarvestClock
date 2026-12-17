@@ -9,6 +9,7 @@ Foundation snapshot Â· 17 December 2026
 | A2 | Fixtures ready | Link SVG plots to dated calendar rows |
 | A3 | Farm, crop, resource, market, plan and simulation persistence is live on SQLite. DynamoDB uses the same repository. Optimizer and intelligence routes stay 501 until A4 and A5 register. Pytest: 27 passed. Swagger checked locally. | A4 and A5 register their ports. DynamoDB table must exist with pk/sk string keys before AWS deployment. |
 | A4 | Reference outputs ready | Test constraints and simulation arithmetic |
+| A5 | Weather, market, LangGraph state, and Bedrock foundation implemented in `backend/app/intelligence/`. Verified 16 mocked unit tests (`unittest`) covering Open-Meteo, AGMARKNET, winter scenarios, caching, failures, and grounded fallback. | Build full LangGraph workflow; wire to A3 endpoints and A4 outputs once ready. Add `httpx`/`boto3`/`langgraph` pins with A3 if live/AWS adapters are enabled in runtime container. |
 | A3 | Health live locally, other routes stubbed | Implement repository and farm CRUD |
 | A4 | Daily CP-SAT optimizer and independent lot simulator verified. Six optimizer tests passed. Demo full-harvest optimum is INR 166,000 net. | Add dated crisis overrides and agree on allocation attribution with A0/A3. Assumptions and results in backend/app/optimizer/README.md. |
 | A5 | Synthetic inputs ready | Implement adapters and evidence-based explanations |
