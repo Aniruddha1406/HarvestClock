@@ -728,6 +728,7 @@ class WeatherService:
         as_of: date,
         timezone_name: str = "Asia/Kolkata",
         use_live: bool = True,
+        allow_fallback: bool = True,
     ) -> WeatherReport:
         """Retrieve normalized weather report using live Open-Meteo with cache and demo fallback."""
         if not use_live:
@@ -769,6 +770,10 @@ class WeatherService:
                 self._cache[key] = (now_mono + self.config.cache_ttl_seconds, live_report.model_copy(deep=True))
             return live_report
         except Exception as exc:  # noqa: BLE001 - guarantee deterministic fallback on any provider error
+            if not allow_fallback:
+                if isinstance(exc, WeatherProviderError):
+                    raise
+                raise WeatherProviderError(f"Open-Meteo request failed: {exc}", retryable=True) from exc
             if cached_entry is not None and self.config.allow_stale_cache_fallback:
                 _, stale_report = cached_entry
                 report = stale_report.model_copy(deep=True)

@@ -657,6 +657,7 @@ class AgmarknetMarketProvider:
         district: str | None = None,
         crop_ids: Sequence[str] | None = None,
         use_live: bool = True,
+        allow_fallback: bool = True,
     ) -> MarketReport:
         """Retrieve market observations from AGMARKNET, falling back to cache or demo fixtures."""
         if not use_live:
@@ -694,6 +695,10 @@ class AgmarknetMarketProvider:
                 self._cache[key] = (now_mono + self.config.cache_ttl_seconds, live_report.model_copy(deep=True))
             return live_report
         except Exception as exc:  # noqa: BLE001 - guarantee explicit fallback on any failure
+            if not allow_fallback:
+                if isinstance(exc, MarketDataError):
+                    raise
+                raise MarketDataError(f"AGMARKNET request failed: {exc}", retryable=True) from exc
             if cached_entry is not None and self.config.allow_stale_cache_fallback:
                 _, stale_report = cached_entry
                 report = stale_report.model_copy(deep=True)
