@@ -1,0 +1,107 @@
+import json
+from datetime import date, timedelta
+from pathlib import Path
+
+from backend.app.models.v1 import Farm, Markets, OptimizeRequest, SimulateRequest
+from backend.app.optimizer.profit import Tariff
+from backend.app.optimizer.scheduler import solve
+from backend.app.optimizer.simulator import simulate
+
+FIXTURES = Path(__file__).resolve().parents[3] / "contracts" / "fixtures"
+D = date(2026, 12, 19)
+
+
+def fixture(name, model):
+    return model.model_validate_json((FIXTURES / name).read_bytes())
+
+
+def example():
+    farm = fixture("get_farm.response.json", Farm)
+    markets = fixture("get_markets.response.json", Markets)
+    return farm, markets, fixture("optimize.request.json", OptimizeRequest)
+
+
+def tiny():
+    farm, markets, _ = example()
+    crop = farm.crops[0]
+    crop.quantity_kg = 5
+    crop.kg_per_worker_day = 3
+    crop.window_start = crop.window_end = D
+    farm.crops = [crop]
+    farm.resources.storage.cost_paise_per_kg_day = 2
+    farm.resources.storage.capacity_kg = 3
+    markets.markets = markets.markets[:1]
+    market = markets.markets[0]
+    quote = market.quotes[0]
+    market.quotes = [quote.model_copy(update={"crop_id": crop.id, "day": day,
+                     "price_paise_per_kg": price, "demand_kg": 5})
+                     for day, price in [(D, 12), (D + timedelta(days=1), 20)]]
+    return farm, markets, OptimizeRequest(farm_id=farm.id, as_of=D, through=D + timedelta(days=1))
+
+
+def test_inventory_and_profit():
+    farm, markets, req = tiny()
+    tariff = Tariff(harvest_paise_per_kg=2, transport_paise_per_kg=1,
+                    payload_kg=2, dispatch_paise_per_trip=1,
+                    weather_paise_per_harvested_kg={(farm.crops[0].id, D): 1})
+    result = solve(farm, markets, req, tariff=tariff)
+    assert result.status == "optimal"
+    assert result.amounts_paise == dict(revenue=84, harvest=10, transport=8, storage=6,
+                                       weather=5, cost=29, net=55)
+    first, last = result.schedule
+    assert first.workers == {"potato": 2}
+    assert first.stored_kg == {"potato": 3} and last.stored_kg == {"potato": 0}
+    assert first.trips == {"m0": 1} and last.trips == {"m0": 2}
+
+
+def test_budget_partial_or_infeasible_and_unknown():
+    farm, markets, req = tiny()
+    farm.resources.operating_budget_paise = 2
+    tariff = Tariff(harvest_paise_per_kg=2, transport_paise_per_kg=0)
+    partial = solve(farm, markets, req, tariff=tariff)
+    assert partial.unharvested_kg == {"potato": 4}
+    impossible = solve(farm, markets, req, tariff=tariff, require_full_harvest=True)
+    assert (impossible.status, impossible.schedule, impossible.amounts_paise) == ("infeasible", [], None)
+    assert solve(farm, markets, req, time_limit_seconds=0).status == "unknown"
+
+
+def test_competing_markets_and_resources():
+    farm, markets, req = tiny()
+    farm.resources.workers = 1
+    farm.resources.truck_kg_per_day = 2
+    market = markets.markets[0]
+    markets.markets.append(market.model_copy(update={"id": "other", "quotes": [
+        market.quotes[0].model_copy(update={"demand_kg": 1, "price_paise_per_kg": 1000})]}))
+    req.through = D
+    result = solve(farm, markets, req, tariff=Tariff(harvest_paise_per_kg=0, transport_paise_per_kg=0))
+    assert result.schedule[0].sales_kg == {"m0": {"potato": 1}, "other": {"potato": 1}}
+    assert result.amounts_paise["net"] == 1012
+
+
+def test_weather_changes_picking_day():
+    farm, markets, req = tiny()
+    farm.crops[0].window_end = req.through
+    markets.markets[0].quotes[1].price_paise_per_kg = 11
+    result = solve(farm, markets, req, tariff=Tariff(harvest_paise_per_kg=0,
+                   transport_paise_per_kg=0, weather_paise_per_harvested_kg={("potato", D): 10}))
+    assert result.schedule[1].harvested_kg == {"potato": 5}
+    assert result.amounts_paise["net"] == 55
+
+
+def test_demo_simulation_matches_frozen_paise():
+    farm, markets, _ = example()
+    req = fixture("simulate.request.json", SimulateRequest)
+    expected = json.loads((FIXTURES / "simulate.response.json").read_bytes())
+    for name, result in simulate(farm, markets, req).items():
+        assert result.status == "optimal"
+        for key in ["revenue", "cost", "net"]:
+            assert result.amounts_paise[key] == expected[name][key + "_paise"]
+
+
+def test_demo_farm():
+    farm, markets, req = example()
+    result = solve(farm, markets, req, require_full_harvest=True)
+    assert result.status in {"feasible", "optimal"}
+    assert sum(result.unharvested_kg.values()) == 0
+    assert sum(sum(d.harvested_kg.values()) for d in result.schedule) == 4900
+    assert result.amounts_paise["net"] >= 15180000

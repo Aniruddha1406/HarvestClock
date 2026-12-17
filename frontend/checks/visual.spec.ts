@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test"
 
-for (const width of [1440, 900, 390]) {
+for (const width of [1920, 1440, 900, 390, 375]) {
   test("rendered pages at " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 })
     await page.emulateMedia({ reducedMotion: "reduce" })
@@ -34,3 +34,4 @@ for (const width of [1440, 900, 390]) {
     expect(errors).toEqual([])
   })
 }
+
