@@ -1,0 +1,19 @@
+# Progress
+
+Foundation snapshot · 17 December 2026
+
+| Agent | Status | Next checkpoint |
+| --- | --- | --- |
+| A0 | Foundation complete | Review P0 integrations against v1 |
+| A1 | Scaffold ready | Build navigation and onboarding from fixture preview |
+| A2 | Fixtures ready | Link SVG plots to dated calendar rows |
+| A3 | Health live locally, other routes stubbed | Implement repository and farm CRUD |
+| A4 | Reference outputs ready | Test constraints and simulation arithmetic |
+| A5 | Synthetic inputs ready | Implement adapters and evidence-based explanations |
+| A6 | Local smoke checks ready | Expand CI and walkthrough coverage |
+
+The rows describe repository readiness. No agent implementation work is running. No P0 feature is signed off. P1 remains parked.
+
+Verified 20 Pytest cases, TypeScript contract drift check, production frontend build, one Playwright smoke test with Edge and Compose configuration parsing. Docker services were not started. No cloud resources were deployed. HTTPX warns about the test client's deprecated app shortcut. Revisit the compatible FastAPI, Starlette and HTTPX pins together before production.
+
+When updating your row include status, verification and blockers. Record integration decisions below the table.

@@ -1,0 +1,76 @@
+{
+  "id": "wb-01",
+  "name": "Hooghly Demo Farm",
+  "state": "West Bengal",
+  "district": "Hooghly",
+  "latitude": 22.9,
+  "longitude": 88.39,
+  "timezone": "Asia/Kolkata",
+  "currency": "INR",
+  "resources": {
+    "workers": 8,
+    "truck_kg_per_day": 1000,
+    "storage": {
+      "capacity_kg": 800,
+      "cost_paise_per_kg_day": 100
+    },
+    "operating_budget_paise": 3000000
+  },
+  "source": "demo",
+  "crops": [
+    {
+      "id": "potato",
+      "name": "Potato",
+      "quantity_kg": 2000,
+      "window_start": "2026-12-20",
+      "window_end": "2026-12-30",
+      "kg_per_worker_day": 150,
+      "source": "demo"
+    },
+    {
+      "id": "strawberry",
+      "name": "Strawberry",
+      "quantity_kg": 300,
+      "window_start": "2026-12-20",
+      "window_end": "2026-12-23",
+      "kg_per_worker_day": 150,
+      "source": "demo"
+    },
+    {
+      "id": "cauliflower",
+      "name": "Cauliflower",
+      "quantity_kg": 800,
+      "window_start": "2026-12-21",
+      "window_end": "2026-12-26",
+      "kg_per_worker_day": 150,
+      "source": "demo"
+    },
+    {
+      "id": "green-peas",
+      "name": "Green peas",
+      "quantity_kg": 500,
+      "window_start": "2026-12-22",
+      "window_end": "2026-12-27",
+      "kg_per_worker_day": 150,
+      "source": "demo"
+    },
+    {
+      "id": "carrot",
+      "name": "Carrot",
+      "quantity_kg": 600,
+      "window_start": "2026-12-20",
+      "window_end": "2026-12-29",
+      "kg_per_worker_day": 150,
+      "source": "demo"
+    },
+    {
+      "id": "tomato",
+      "name": "Tomato",
+      "quantity_kg": 700,
+      "window_start": "2026-12-19",
+      "window_end": "2026-12-25",
+      "kg_per_worker_day": 150,
+      "source": "demo"
+    }
+  ]
+}

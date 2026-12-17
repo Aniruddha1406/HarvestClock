@@ -1,0 +1,35 @@
+{
+  "request": {
+    "farm_id": "wb-01",
+    "crop_id": "tomato",
+    "market_id": "m0",
+    "as_of": "2026-12-19",
+    "compare_day": "2026-12-20"
+  },
+  "harvest_now": {
+    "revenue_paise": 1960000,
+    "cost_paise": 210000,
+    "net_paise": 1750000
+  },
+  "wait": {
+    "revenue_paise": 1995000,
+    "cost_paise": 210000,
+    "net_paise": 1785000
+  },
+  "store": {
+    "revenue_paise": 1995000,
+    "cost_paise": 280000,
+    "net_paise": 1715000
+  },
+  "source": "demo",
+  "explanation": {
+    "summary": "Waiting one day yields ₹350 more for this lot alone.",
+    "reasons": [
+      "The price increases by ₹0.50/kg. Storage costs ₹1/kg per day."
+    ],
+    "assumptions": [
+      "Demo prices and weather. Handling costs ₹3/kg. No spoilage assumed."
+    ],
+    "generator": "demo"
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "farm_id": "wb-01",
+  "as_of": "2026-12-19",
+  "source": "demo",
+  "days": [
+    {
+      "day": "2026-12-19",
+      "min_temp_c": 10,
+      "rain_mm": 0,
+      "frost_risk_pct": 5
+    },
+    {
+      "day": "2026-12-20",
+      "min_temp_c": 11,
+      "rain_mm": 0,
+      "frost_risk_pct": 5
+    },
+    {
+      "day": "2026-12-21",
+      "min_temp_c": 12,
+      "rain_mm": 3,
+      "frost_risk_pct": 5
+    },
+    {
+      "day": "2026-12-22",
+      "min_temp_c": 13,
+      "rain_mm": 0,
+      "frost_risk_pct": 5
+    },
+    {
+      "day": "2026-12-23",
+      "min_temp_c": 10,
+      "rain_mm": 0,
+      "frost_risk_pct": 5
+    },
+    {
+      "day": "2026-12-24",
+      "min_temp_c": 11,
+      "rain_mm": 0,
+      "frost_risk_pct": 5
+    },
+    {
+      "day": "2026-12-25",
+      "min_temp_c": 12,
+      "rain_mm": 0,
+      "frost_risk_pct": 5
+    },
+    {
+      "day": "2026-12-26",
+      "min_temp_c": 13,
+      "rain_mm": 0,
+      "frost_risk_pct": 5
+    },
+    {
+      "day": "2026-12-27",
+      "min_temp_c": 10,
+      "rain_mm": 0,
+      "frost_risk_pct": 5
+    },
+    {
+      "day": "2026-12-28",
+      "min_temp_c": 11,
+      "rain_mm": 0,
+      "frost_risk_pct": 5
+    },
+    {
+      "day": "2026-12-29",
+      "min_temp_c": 12,
+      "rain_mm": 0,
+      "frost_risk_pct": 5
+    },
+    {
+      "day": "2026-12-30",
+      "min_temp_c": 13,
+      "rain_mm": 0,
+      "frost_risk_pct": 5
+    }
+  ]
+}

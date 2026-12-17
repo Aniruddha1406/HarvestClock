@@ -1,0 +1,106 @@
+{
+  "plan": {
+    "id": "plan-1",
+    "farm_id": "wb-01",
+    "status": "draft",
+    "allocations": [
+      {
+        "crop_id": "tomato",
+        "market_id": "m0",
+        "harvest_day": "2026-12-19",
+        "sale_day": "2026-12-19",
+        "quantity_kg": 700,
+        "workers": 5,
+        "revenue_paise": 1960000,
+        "cost_paise": 210000,
+        "net_paise": 1750000
+      },
+      {
+        "crop_id": "strawberry",
+        "market_id": "m0",
+        "harvest_day": "2026-12-20",
+        "sale_day": "2026-12-20",
+        "quantity_kg": 300,
+        "workers": 2,
+        "revenue_paise": 4815000,
+        "cost_paise": 90000,
+        "net_paise": 4725000
+      },
+      {
+        "crop_id": "carrot",
+        "market_id": "m0",
+        "harvest_day": "2026-12-20",
+        "sale_day": "2026-12-20",
+        "quantity_kg": 600,
+        "workers": 4,
+        "revenue_paise": 1350000,
+        "cost_paise": 180000,
+        "net_paise": 1170000
+      },
+      {
+        "crop_id": "cauliflower",
+        "market_id": "m0",
+        "harvest_day": "2026-12-21",
+        "sale_day": "2026-12-21",
+        "quantity_kg": 800,
+        "workers": 6,
+        "revenue_paise": 2000000,
+        "cost_paise": 240000,
+        "net_paise": 1760000
+      },
+      {
+        "crop_id": "green-peas",
+        "market_id": "m0",
+        "harvest_day": "2026-12-22",
+        "sale_day": "2026-12-22",
+        "quantity_kg": 500,
+        "workers": 4,
+        "revenue_paise": 2475000,
+        "cost_paise": 150000,
+        "net_paise": 2325000
+      },
+      {
+        "crop_id": "potato",
+        "market_id": "m0",
+        "harvest_day": "2026-12-23",
+        "sale_day": "2026-12-23",
+        "quantity_kg": 1000,
+        "workers": 7,
+        "revenue_paise": 2000000,
+        "cost_paise": 300000,
+        "net_paise": 1700000
+      },
+      {
+        "crop_id": "potato",
+        "market_id": "m0",
+        "harvest_day": "2026-12-24",
+        "sale_day": "2026-12-24",
+        "quantity_kg": 1000,
+        "workers": 7,
+        "revenue_paise": 2050000,
+        "cost_paise": 300000,
+        "net_paise": 1750000
+      }
+    ],
+    "totals": {
+      "revenue_paise": 16650000,
+      "cost_paise": 1470000,
+      "net_paise": 15180000
+    },
+    "source": "demo"
+  },
+  "explanation": {
+    "summary": "Ship tomatoes first and pick strawberries on 20 December.",
+    "reasons": [
+      "Strawberries have a short window ending 23 December.",
+      "Two truck days are needed for potatoes."
+    ],
+    "assumptions": [
+      "Demo prices and weather. Handling costs ₹3/kg. No spoilage assumed."
+    ],
+    "generator": "demo"
+  },
+  "warnings": [
+    "Illustrative schedule only. No solver run."
+  ]
+}

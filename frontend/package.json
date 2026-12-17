@@ -1,0 +1,27 @@
+{
+  "name": "harvestclock",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "contracts": "openapi-typescript ../contracts/openapi.yaml -o src/types/api.ts",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "framer-motion": "^12.0.0",
+    "recharts": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@playwright/test": "^1.52.0",
+    "openapi-typescript": "^7.8.0",
+    "vite": "^6.3.5",
+    "typescript": "~5.8.3",
+    "tailwindcss": "^4.1.0",
+    "@tailwindcss/vite": "^4.1.0"
+  }
+}

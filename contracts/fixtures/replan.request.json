@@ -1,0 +1,12 @@
+{
+  "farm_id": "wb-01",
+  "as_of": "2026-12-19",
+  "through": "2026-12-30",
+  "plan_id": "plan-1",
+  "event": {
+    "kind": "worker_shortage",
+    "day": "2026-12-20",
+    "affected_crop_ids": [],
+    "unavailable_pct": 75
+  }
+}

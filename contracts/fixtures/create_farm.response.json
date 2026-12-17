@@ -1,0 +1,21 @@
+{
+  "id": "wb-01",
+  "name": "Hooghly Demo Farm",
+  "state": "West Bengal",
+  "district": "Hooghly",
+  "latitude": 22.9,
+  "longitude": 88.39,
+  "timezone": "Asia/Kolkata",
+  "currency": "INR",
+  "resources": {
+    "workers": 8,
+    "truck_kg_per_day": 1000,
+    "storage": {
+      "capacity_kg": 800,
+      "cost_paise_per_kg_day": 100
+    },
+    "operating_budget_paise": 3000000
+  },
+  "source": "demo",
+  "crops": []
+}

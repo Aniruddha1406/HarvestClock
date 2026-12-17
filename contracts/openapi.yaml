@@ -1,0 +1,1295 @@
+openapi: 3.1.0
+info:
+  title: HarvestClock
+  description: Asia/Kolkata calendar dates, whole kg and integer INR paise. Only health
+    is implemented.
+  version: 1.0.0
+paths:
+  /api/v1/health:
+    get:
+      summary: Health
+      operationId: health
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /api/v1/farms:
+    post:
+      summary: Create Farm
+      operationId: create_farm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FarmInput'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Farm'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/farms/{id}:
+    get:
+      summary: Get Farm
+      operationId: get_farm
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Farm'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/farms/{id}/crops:
+    post:
+      summary: Add Crop
+      operationId: add_crop
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CropInput'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Crop'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/farms/{id}/crops/{crop_id}:
+    put:
+      summary: Replace Crop
+      operationId: replace_crop
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Id
+      - name: crop_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Crop Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CropInput'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Crop'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      summary: Delete Crop
+      operationId: delete_crop
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Id
+      - name: crop_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Crop Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Farm'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/farms/{id}/resources:
+    get:
+      summary: Get Resources
+      operationId: get_resources
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Resource'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      summary: Replace Resources
+      operationId: replace_resources
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Resource'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Resource'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/weather/{farm_id}:
+    get:
+      summary: Get Weather
+      operationId: get_weather
+      parameters:
+      - name: farm_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Farm Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeatherForecast'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/markets/{farm_id}:
+    get:
+      summary: Get Markets
+      operationId: get_markets
+      parameters:
+      - name: farm_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Farm Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Markets'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/optimize:
+    post:
+      summary: Optimize
+      operationId: optimize
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OptimizeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OptimizationResult'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/simulate:
+    post:
+      summary: Simulate
+      operationId: simulate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulateRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Simulation'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/crisis/replan:
+    post:
+      summary: Replan
+      operationId: replan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplanRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OptimizationResult'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/plans/{id}:
+    get:
+      summary: Get Plan
+      operationId: get_plan
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HarvestPlan'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/plans/{id}/approve:
+    post:
+      summary: Approve Plan
+      operationId: approve_plan
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Approval'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HarvestPlan'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/assistant/chat:
+    post:
+      summary: Chat
+      operationId: chat
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIExplanation'
+        '404':
+          description: Unknown entity
+        '409':
+          description: Conflicting state or infeasible request
+        '501':
+          description: Foundation stub
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    AIExplanation:
+      properties:
+        summary:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Summary
+        reasons:
+          items:
+            type: string
+            maxLength: 2000
+            minLength: 1
+          type: array
+          minItems: 1
+          title: Reasons
+        assumptions:
+          items:
+            type: string
+            maxLength: 2000
+            minLength: 1
+          type: array
+          title: Assumptions
+        generator:
+          type: string
+          enum:
+          - demo
+          - rules
+          - bedrock
+          title: Generator
+      additionalProperties: false
+      type: object
+      required:
+      - summary
+      - reasons
+      - assumptions
+      - generator
+      title: AIExplanation
+    Allocation:
+      properties:
+        revenue_paise:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: 0.0
+          title: Revenue Paise
+        cost_paise:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: 0.0
+          title: Cost Paise
+        net_paise:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: -9007199254740991.0
+          title: Net Paise
+        crop_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Crop Id
+        market_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Market Id
+        harvest_day:
+          type: string
+          format: date
+          title: Harvest Day
+        sale_day:
+          type: string
+          format: date
+          title: Sale Day
+        quantity_kg:
+          type: integer
+          maximum: 9007199254740991.0
+          exclusiveMinimum: 0.0
+          title: Quantity Kg
+        workers:
+          type: integer
+          maximum: 9007199254740991.0
+          exclusiveMinimum: 0.0
+          title: Workers
+      additionalProperties: false
+      type: object
+      required:
+      - revenue_paise
+      - cost_paise
+      - net_paise
+      - crop_id
+      - market_id
+      - harvest_day
+      - sale_day
+      - quantity_kg
+      - workers
+      title: Allocation
+    Approval:
+      properties:
+        farm_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Farm Id
+      additionalProperties: false
+      type: object
+      required:
+      - farm_id
+      title: Approval
+    ChatRequest:
+      properties:
+        farm_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Farm Id
+        message:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Message
+        language:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Language
+      additionalProperties: false
+      type: object
+      required:
+      - farm_id
+      - message
+      - language
+      title: ChatRequest
+    CrisisEvent:
+      properties:
+        kind:
+          type: string
+          enum:
+          - frost
+          - heavy_rain
+          - worker_shortage
+          - truck_loss
+          - storage_loss
+          title: Kind
+        day:
+          type: string
+          format: date
+          title: Day
+        affected_crop_ids:
+          items:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{1,64}$
+          type: array
+          title: Affected Crop Ids
+        unavailable_pct:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Unavailable Pct
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - day
+      - affected_crop_ids
+      - unavailable_pct
+      title: CrisisEvent
+    Crop:
+      properties:
+        name:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Name
+        quantity_kg:
+          type: integer
+          maximum: 9007199254740991.0
+          exclusiveMinimum: 0.0
+          title: Quantity Kg
+        window_start:
+          type: string
+          format: date
+          title: Window Start
+        window_end:
+          type: string
+          format: date
+          title: Window End
+        kg_per_worker_day:
+          type: integer
+          maximum: 9007199254740991.0
+          exclusiveMinimum: 0.0
+          title: Kg Per Worker Day
+        source:
+          type: string
+          enum:
+          - demo
+          - live
+          title: Source
+        id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Id
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - quantity_kg
+      - window_start
+      - window_end
+      - kg_per_worker_day
+      - source
+      - id
+      title: Crop
+    CropInput:
+      properties:
+        name:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Name
+        quantity_kg:
+          type: integer
+          maximum: 9007199254740991.0
+          exclusiveMinimum: 0.0
+          title: Quantity Kg
+        window_start:
+          type: string
+          format: date
+          title: Window Start
+        window_end:
+          type: string
+          format: date
+          title: Window End
+        kg_per_worker_day:
+          type: integer
+          maximum: 9007199254740991.0
+          exclusiveMinimum: 0.0
+          title: Kg Per Worker Day
+        source:
+          type: string
+          enum:
+          - demo
+          - live
+          title: Source
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - quantity_kg
+      - window_start
+      - window_end
+      - kg_per_worker_day
+      - source
+      title: CropInput
+    Farm:
+      properties:
+        name:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Name
+        state:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: State
+        district:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: District
+        latitude:
+          type: number
+          maximum: 90.0
+          minimum: -90.0
+          title: Latitude
+        longitude:
+          type: number
+          maximum: 180.0
+          minimum: -180.0
+          title: Longitude
+        timezone:
+          const: Asia/Kolkata
+          title: Timezone
+        currency:
+          const: INR
+          title: Currency
+        resources:
+          $ref: '#/components/schemas/Resource'
+        source:
+          type: string
+          enum:
+          - demo
+          - live
+          title: Source
+        id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Id
+        crops:
+          items:
+            $ref: '#/components/schemas/Crop'
+          type: array
+          title: Crops
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - state
+      - district
+      - latitude
+      - longitude
+      - timezone
+      - currency
+      - resources
+      - source
+      - id
+      - crops
+      title: Farm
+    FarmInput:
+      properties:
+        name:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Name
+        state:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: State
+        district:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: District
+        latitude:
+          type: number
+          maximum: 90.0
+          minimum: -90.0
+          title: Latitude
+        longitude:
+          type: number
+          maximum: 180.0
+          minimum: -180.0
+          title: Longitude
+        timezone:
+          const: Asia/Kolkata
+          title: Timezone
+        currency:
+          const: INR
+          title: Currency
+        resources:
+          $ref: '#/components/schemas/Resource'
+        source:
+          type: string
+          enum:
+          - demo
+          - live
+          title: Source
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - state
+      - district
+      - latitude
+      - longitude
+      - timezone
+      - currency
+      - resources
+      - source
+      title: FarmInput
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HarvestPlan:
+      properties:
+        id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Id
+        farm_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Farm Id
+        status:
+          type: string
+          enum:
+          - draft
+          - approved
+          title: Status
+        allocations:
+          items:
+            $ref: '#/components/schemas/Allocation'
+          type: array
+          title: Allocations
+        totals:
+          $ref: '#/components/schemas/Returns'
+        source:
+          type: string
+          enum:
+          - demo
+          - live
+          title: Source
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - farm_id
+      - status
+      - allocations
+      - totals
+      - source
+      title: HarvestPlan
+    Health:
+      properties:
+        status:
+          const: ok
+          title: Status
+        version:
+          const: v1
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - status
+      - version
+      title: Health
+    Market:
+      properties:
+        id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Id
+        name:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Name
+        quotes:
+          items:
+            $ref: '#/components/schemas/Quote'
+          type: array
+          minItems: 1
+          title: Quotes
+        source:
+          type: string
+          enum:
+          - demo
+          - live
+          title: Source
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - name
+      - quotes
+      - source
+      title: Market
+    Markets:
+      properties:
+        farm_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Farm Id
+        as_of:
+          type: string
+          format: date
+          title: As Of
+        markets:
+          items:
+            $ref: '#/components/schemas/Market'
+          type: array
+          title: Markets
+      additionalProperties: false
+      type: object
+      required:
+      - farm_id
+      - as_of
+      - markets
+      title: Markets
+    OptimizationResult:
+      properties:
+        plan:
+          $ref: '#/components/schemas/HarvestPlan'
+        explanation:
+          $ref: '#/components/schemas/AIExplanation'
+        warnings:
+          items:
+            type: string
+            maxLength: 2000
+            minLength: 1
+          type: array
+          title: Warnings
+      additionalProperties: false
+      type: object
+      required:
+      - plan
+      - explanation
+      - warnings
+      title: OptimizationResult
+    OptimizeRequest:
+      properties:
+        farm_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Farm Id
+        as_of:
+          type: string
+          format: date
+          title: As Of
+        through:
+          type: string
+          format: date
+          title: Through
+      additionalProperties: false
+      type: object
+      required:
+      - farm_id
+      - as_of
+      - through
+      title: OptimizeRequest
+    Quote:
+      properties:
+        crop_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Crop Id
+        day:
+          type: string
+          format: date
+          title: Day
+        price_paise_per_kg:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: 0.0
+          title: Price Paise Per Kg
+        demand_kg:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: 0.0
+          title: Demand Kg
+      additionalProperties: false
+      type: object
+      required:
+      - crop_id
+      - day
+      - price_paise_per_kg
+      - demand_kg
+      title: Quote
+    ReplanRequest:
+      properties:
+        farm_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Farm Id
+        as_of:
+          type: string
+          format: date
+          title: As Of
+        through:
+          type: string
+          format: date
+          title: Through
+        plan_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Plan Id
+        event:
+          $ref: '#/components/schemas/CrisisEvent'
+      additionalProperties: false
+      type: object
+      required:
+      - farm_id
+      - as_of
+      - through
+      - plan_id
+      - event
+      title: ReplanRequest
+    Resource:
+      properties:
+        workers:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: 0.0
+          title: Workers
+        truck_kg_per_day:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: 0.0
+          title: Truck Kg Per Day
+        storage:
+          $ref: '#/components/schemas/Storage'
+        operating_budget_paise:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: 0.0
+          title: Operating Budget Paise
+      additionalProperties: false
+      type: object
+      required:
+      - workers
+      - truck_kg_per_day
+      - storage
+      - operating_budget_paise
+      title: Resource
+    Returns:
+      properties:
+        revenue_paise:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: 0.0
+          title: Revenue Paise
+        cost_paise:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: 0.0
+          title: Cost Paise
+        net_paise:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: -9007199254740991.0
+          title: Net Paise
+      additionalProperties: false
+      type: object
+      required:
+      - revenue_paise
+      - cost_paise
+      - net_paise
+      title: Returns
+    SimulateRequest:
+      properties:
+        farm_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Farm Id
+        crop_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Crop Id
+        market_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Market Id
+        as_of:
+          type: string
+          format: date
+          title: As Of
+        compare_day:
+          type: string
+          format: date
+          title: Compare Day
+      additionalProperties: false
+      type: object
+      required:
+      - farm_id
+      - crop_id
+      - market_id
+      - as_of
+      - compare_day
+      title: SimulateRequest
+    Simulation:
+      properties:
+        request:
+          $ref: '#/components/schemas/SimulateRequest'
+        harvest_now:
+          $ref: '#/components/schemas/Returns'
+        wait:
+          $ref: '#/components/schemas/Returns'
+        store:
+          $ref: '#/components/schemas/Returns'
+        explanation:
+          $ref: '#/components/schemas/AIExplanation'
+        source:
+          type: string
+          enum:
+          - demo
+          - live
+          title: Source
+      additionalProperties: false
+      type: object
+      required:
+      - request
+      - harvest_now
+      - wait
+      - store
+      - explanation
+      - source
+      title: Simulation
+    Storage:
+      properties:
+        capacity_kg:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: 0.0
+          title: Capacity Kg
+        cost_paise_per_kg_day:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: 0.0
+          title: Cost Paise Per Kg Day
+      additionalProperties: false
+      type: object
+      required:
+      - capacity_kg
+      - cost_paise_per_kg_day
+      title: Storage
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    WeatherDay:
+      properties:
+        day:
+          type: string
+          format: date
+          title: Day
+        min_temp_c:
+          type: number
+          title: Min Temp C
+        rain_mm:
+          type: number
+          minimum: 0.0
+          title: Rain Mm
+        frost_risk_pct:
+          type: integer
+          maximum: 100.0
+          minimum: 0.0
+          title: Frost Risk Pct
+      additionalProperties: false
+      type: object
+      required:
+      - day
+      - min_temp_c
+      - rain_mm
+      - frost_risk_pct
+      title: WeatherDay
+    WeatherForecast:
+      properties:
+        farm_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{1,64}$
+          title: Farm Id
+        as_of:
+          type: string
+          format: date
+          title: As Of
+        source:
+          type: string
+          enum:
+          - demo
+          - live
+          title: Source
+        days:
+          items:
+            $ref: '#/components/schemas/WeatherDay'
+          type: array
+          title: Days
+      additionalProperties: false
+      type: object
+      required:
+      - farm_id
+      - as_of
+      - source
+      - days
+      title: WeatherForecast

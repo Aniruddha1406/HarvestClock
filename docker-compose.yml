@@ -1,0 +1,23 @@
+services:
+  api:
+    image: python:3.12-slim
+    working_dir: /work
+    volumes:
+      - ./backend:/work/backend:ro
+    environment:
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+    command: sh -c "pip install -r backend/requirements.txt && python -m uvicorn backend.app.main:app --host 0.0.0.0 --reload"
+    ports:
+      - "127.0.0.1:8000:8000"
+  web:
+    image: node:22-bookworm-slim
+    working_dir: /work/frontend
+    volumes:
+      - ./frontend:/work/frontend
+      - /work/frontend/node_modules
+      - ./contracts/fixtures:/work/contracts/fixtures:ro
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000/api/v1}
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    ports:
+      - "127.0.0.1:5173:5173"

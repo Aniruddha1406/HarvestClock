@@ -1,0 +1,11 @@
+{
+  "summary": "Ship tomatoes first and pick strawberries on 20 December.",
+  "reasons": [
+    "Strawberries have a short window ending 23 December.",
+    "Two truck days are needed for potatoes."
+  ],
+  "assumptions": [
+    "Demo prices and weather. Handling costs ₹3/kg. No spoilage assumed."
+  ],
+  "generator": "demo"
+}

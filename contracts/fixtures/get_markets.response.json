@@ -1,0 +1,1323 @@
+{
+  "farm_id": "wb-01",
+  "as_of": "2026-12-19",
+  "markets": [
+    {
+      "id": "m0",
+      "name": "Hooghly demo market",
+      "source": "demo",
+      "quotes": [
+        {
+          "crop_id": "potato",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 1800,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 16000,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 2400,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 4800,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 2200,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 2800,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 1850,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 16050,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 2450,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 4850,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 2250,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 2850,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 1900,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 16100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 2500,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 4900,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 2300,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 2900,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 1950,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 16150,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 2550,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 4950,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 2350,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 2950,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 2000,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 16200,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 2600,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 5000,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 2400,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 3000,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 2050,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 16250,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 2650,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 5050,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 2450,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 3050,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 2100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 16300,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 2700,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 5100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 2500,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 3100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 2150,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 16350,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 2750,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 5150,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 2550,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 3150,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 2200,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 16400,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 2800,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 5200,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 2600,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 3200,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 2250,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 16450,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 2850,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 5250,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 2650,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 3250,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 2300,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 16500,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 2900,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 5300,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 2700,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 3300,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 2350,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 16550,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 2950,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 5350,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 2750,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 3350,
+          "demand_kg": 1000
+        }
+      ]
+    },
+    {
+      "id": "m1",
+      "name": "Howrah demo market",
+      "source": "demo",
+      "quotes": [
+        {
+          "crop_id": "potato",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 1700,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 15900,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 2300,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 4700,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 2100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 2700,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 1750,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 15950,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 2350,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 4750,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 2150,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 2750,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 1800,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 16000,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 2400,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 4800,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 2200,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 2800,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 1850,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 16050,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 2450,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 4850,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 2250,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 2850,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 1900,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 16100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 2500,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 4900,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 2300,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 2900,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 1950,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 16150,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 2550,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 4950,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 2350,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 2950,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 2000,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 16200,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 2600,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 5000,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 2400,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 3000,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 2050,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 16250,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 2650,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 5050,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 2450,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 3050,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 2100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 16300,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 2700,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 5100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 2500,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 3100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 2150,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 16350,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 2750,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 5150,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 2550,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 3150,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 2200,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 16400,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 2800,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 5200,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 2600,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 3200,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 2250,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 16450,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 2850,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 5250,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 2650,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 3250,
+          "demand_kg": 1000
+        }
+      ]
+    },
+    {
+      "id": "m2",
+      "name": "Kolkata demo market",
+      "source": "demo",
+      "quotes": [
+        {
+          "crop_id": "potato",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 1600,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 15800,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 2200,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 4600,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 2000,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-19",
+          "price_paise_per_kg": 2600,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 1650,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 15850,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 2250,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 4650,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 2050,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-20",
+          "price_paise_per_kg": 2650,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 1700,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 15900,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 2300,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 4700,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 2100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-21",
+          "price_paise_per_kg": 2700,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 1750,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 15950,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 2350,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 4750,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 2150,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-22",
+          "price_paise_per_kg": 2750,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 1800,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 16000,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 2400,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 4800,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 2200,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-23",
+          "price_paise_per_kg": 2800,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 1850,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 16050,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 2450,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 4850,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 2250,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-24",
+          "price_paise_per_kg": 2850,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 1900,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 16100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 2500,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 4900,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 2300,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-25",
+          "price_paise_per_kg": 2900,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 1950,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 16150,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 2550,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 4950,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 2350,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-26",
+          "price_paise_per_kg": 2950,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 2000,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 16200,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 2600,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 5000,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 2400,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-27",
+          "price_paise_per_kg": 3000,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 2050,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 16250,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 2650,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 5050,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 2450,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-28",
+          "price_paise_per_kg": 3050,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 2100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 16300,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 2700,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 5100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 2500,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-29",
+          "price_paise_per_kg": 3100,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "potato",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 2150,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "strawberry",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 16350,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "cauliflower",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 2750,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "green-peas",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 5150,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "carrot",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 2550,
+          "demand_kg": 1000
+        },
+        {
+          "crop_id": "tomato",
+          "day": "2026-12-30",
+          "price_paise_per_kg": 3150,
+          "demand_kg": 1000
+        }
+      ]
+    }
+  ]
+}

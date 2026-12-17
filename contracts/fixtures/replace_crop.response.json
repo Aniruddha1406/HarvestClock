@@ -1,0 +1,9 @@
+{
+  "id": "potato",
+  "name": "Potato",
+  "quantity_kg": 2000,
+  "window_start": "2026-12-20",
+  "window_end": "2026-12-30",
+  "kg_per_worker_day": 150,
+  "source": "demo"
+}
