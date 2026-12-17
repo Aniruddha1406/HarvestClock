@@ -281,7 +281,12 @@ export function App() {
         today={today}
         onRefresh={() => void loadLiveFeeds(snapshot.farm.id)}
       />}/>
-      <Route path="calendar" element={<div className="page-stack"><div><p className="eyebrow">Every crop has a window</p><h1>Harvest Calendar</h1><p className="muted">A shared view of harvest days, dispatches and capacity.</p></div><IntegrationSlot kind="harvest-calendar"/></div>}/>
+      <Route path="calendar" element={snapshot && <CalendarView
+        snapshot={snapshot}
+        result={planFeed.data}
+        markets={marketsFeed.data ?? undefined}
+        weather={weatherFeed.data ?? undefined}
+      />}/>
       {["crisis","assistant"].map((path,i) => <Route key={path} path={path} element={<div className="page-stack"><div><p className="eyebrow">Your intelligence workspace</p><h1>{["Winter Crisis","AI Assistant"][i]}</h1></div><Card><Empty title={["Prepare for the unexpected","Grounded answers for your farm"][i]}><p>{["Weather and resource disruptions will connect to replanning here.","Evidence-based explanations will connect here."][i]}</p><span className="badge">Service integration pending</span></Empty></Card></div>}/>)}
     </Route>
     <Route path="*" element={<Empty title="This path is still unplanted"><Button onClick={() => navigate("/")}>Back to home</Button></Empty>}/>
