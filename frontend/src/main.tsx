@@ -33,7 +33,7 @@ export function App() {
     <Route path="/app" element={snapshot ? <Workspace today={today} demo={snapshot.pristine}/> : <Navigate to="/" replace/>}>
       <Route index element={<Navigate to="dashboard" replace/>}/>
       <Route path="dashboard" element={snapshot && <Dashboard snapshot={snapshot} data={data} today={today}/>}/>
-      <Route path="farm" element={snapshot && <FarmPage snapshot={snapshot} save={save} busy={busy} today={today}/>}/>
+      <Route path="farm" element={snapshot && <FarmPage snapshot={snapshot} save={save} busy={busy} today={today} data={data}/>}/>
       <Route path="calendar" element={<div className="page-stack"><div><p className="eyebrow">Every crop has a window</p><h1>Harvest Calendar</h1><p className="muted">A shared view of harvest days, dispatches and capacity.</p></div><IntegrationSlot kind="harvest-calendar"/></div>}/>
       {["simulator","markets","crisis","assistant"].map((path,i) => <Route key={path} path={path} element={<div className="page-stack"><div><p className="eyebrow">Your intelligence workspace</p><h1>{["Harvest Simulator","Markets","Winter Crisis","AI Assistant"][i]}</h1></div><Card><Empty title={["Compare your next move","Understand your markets","Prepare for the unexpected","Grounded answers for your farm"][i]}><p>{["Harvest now, wait or store. Comparison results will connect here.","Dated market prices and demand will connect here.","Weather and resource disruptions will connect to replanning here.","Evidence-based explanations will connect here."][i]}</p><span className="badge">Service integration pending</span></Empty></Card></div>}/>)}
     </Route>
