@@ -179,3 +179,17 @@ body { background:#f8f5eb; color:#123f32; }
 @media(max-width:760px) { .reference-hero { display:flex; flex-direction:column; align-items:stretch; padding:22px 20px 50px; gap:34px; }.reference-copy { padding:0; }.reference-copy h1 { font-size:clamp(54px,11.9vw,80px); }.reference-copy .hero-promise { font-size:15px; }.reference-copy .hero-promise br { display:none; }.reference-copy .actions { gap:10px; }.reference-copy .button { font-size:11px; padding:12px 15px; min-height:48px; }.hero-features { margin-top:32px; gap:11px; font-size:10px; }.hero-features span { padding-right:10px; }.reference-photo { height:480px; min-height:0; max-height:none; }.hero-leaf { right:2px; top:-38px; }.photo-context { left:15px; bottom:15px; padding:14px 18px; }.photo-context strong { font-size:19px; } }
 @media(max-width:390px) { .reference-copy h1 { font-size:clamp(49px,12.3vw,59px); }.reference-copy .actions { flex-wrap:wrap; }.reference-copy .button { width:auto; }.hero-features span { border:0; }.reference-photo { height:390px; } }
 .reference-copy .hero-promise strong { display:inline-block; margin-bottom:3px; }
+
+/* Shared topographic artwork from the supplied visual reference. */
+.landing, .onboarding, .workspace-body {
+  background-color: var(--ivory);
+  background-image: linear-gradient(#f8f5ebdd, #f8f5ebdd), url('/images/contour-lines.jpg');
+  background-size: auto, 560px auto;
+  background-position: center, right top;
+  background-repeat: repeat, repeat;
+}
+.sidebar {
+  background-image: linear-gradient(#073e28e8, #073e28e8), url('/images/contour-lines.jpg');
+  background-size: auto, 410px auto;
+  background-position: center, center top;
+}
