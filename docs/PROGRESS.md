@@ -9,7 +9,7 @@ Foundation snapshot · 17 December 2026
 | A2 | Fixtures ready | Link SVG plots to dated calendar rows |
 | A3 | Health live locally, other routes stubbed | Implement repository and farm CRUD |
 | A4 | Reference outputs ready | Test constraints and simulation arithmetic |
-| A5 | Synthetic inputs ready | Implement adapters and evidence-based explanations |
+| A5 | Weather, market, LangGraph state, and Bedrock foundation implemented in `backend/app/intelligence/`. Verified 16 mocked unit tests (`unittest`) covering Open-Meteo, AGMARKNET, winter scenarios, caching, failures, and grounded fallback. | Build full LangGraph workflow; wire to A3 endpoints and A4 outputs once ready. Add `httpx`/`boto3`/`langgraph` pins with A3 if live/AWS adapters are enabled in runtime container. |
 | A6 | Local smoke checks ready | Expand CI and walkthrough coverage |
 
 The rows describe repository readiness. No agent implementation work is running. No P0 feature is signed off. P1 remains parked.
