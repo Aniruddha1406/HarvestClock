@@ -7,6 +7,7 @@ import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -49,13 +50,13 @@ class EnrichedQuote(BaseModel):
     commodity_name: str | None = None
     day: date
     observation_date: date
-    price_paise_per_kg: int = Field(ge=0)
+    price_paise_per_kg: v1.Amount
     price_inr_per_kg: float = Field(ge=0)
-    min_price_paise_per_kg: int | None = Field(default=None, ge=0)
-    max_price_paise_per_kg: int | None = Field(default=None, ge=0)
-    demand_kg: int = Field(ge=0)
+    min_price_paise_per_kg: v1.Amount | None = None
+    max_price_paise_per_kg: v1.Amount | None = None
+    demand_kg: v1.Amount
     demand_is_assumed: bool = True
-    transport_cost_paise_per_kg: int = Field(ge=0)
+    transport_cost_paise_per_kg: v1.Amount
     transport_cost_is_assumed: bool = True
     is_historical_observation: bool = True
     is_forecast: Literal[False] = False
@@ -80,7 +81,7 @@ class EnrichedMarket(BaseModel):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")
     name: str = Field(min_length=1, max_length=2000)
     location: MarketLocation
-    transport_cost_paise_per_kg: int = Field(ge=0)
+    transport_cost_paise_per_kg: v1.Amount
     transport_cost_is_assumed: bool = True
     quotes: list[EnrichedQuote] = Field(min_length=1)
     source: SourceLiteral
@@ -97,6 +98,58 @@ class EnrichedMarket(BaseModel):
         )
 
 
+class MarketTerms(v1.DTO):
+    """Optional scenario inputs supplied by the caller for a particular market."""
+
+    available: bool = True
+    transport_available: bool = True
+    transport_cost_paise_per_kg: v1.Amount | None = None
+    handling_cost_paise_per_kg: v1.Amount = 0
+    other_cost_paise: v1.Amount = 0
+
+
+class MarketComparisonRequest(v1.DTO):
+    crop_id: v1.Id
+    quantity_kg: v1.Positive
+    remaining_truck_kg: v1.Amount
+    price_overrides_paise_per_kg: dict[v1.Id, v1.Amount] = Field(default_factory=dict)
+    market_terms: dict[v1.Id, MarketTerms] = Field(default_factory=dict)
+
+
+class MarketOption(v1.DTO):
+    market_id: v1.Id
+    name: str
+    location: MarketLocation
+    demand_kg: int | None
+    required_truck_kg: int
+    remaining_truck_kg: int
+    saleable_kg: int
+    source: SourceLiteral
+    freshness: Freshness
+    observation_date: date | None
+    observed_price_paise_per_kg: int | None
+    price_paise_per_kg: int | None
+    price_overridden: bool
+    assumptions: list[str]
+    conflicts: list[str]
+    feasible: bool
+    rank: int | None = None
+    revenue_paise: int | None = None
+    transport_cost_paise: int | None = None
+    handling_cost_paise: int | None = None
+    other_cost_paise: int | None = None
+    net_returns_paise: int | None = None
+
+
+class MarketComparison(v1.DTO):
+    farm_id: v1.Id
+    crop_id: v1.Id
+    as_of: date
+    quantity_kg: v1.Positive
+    provenance: DataProvenance
+    options: list[MarketOption]
+
+
 class MarketReport(BaseModel):
     """Normalized v1 Markets payload paired with enriched metadata and provenance."""
 
@@ -109,6 +162,92 @@ class MarketReport(BaseModel):
     provenance: DataProvenance
     missing_crop_ids: list[str] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
+
+    def compare(self, request: MarketComparisonRequest) -> MarketComparison:
+        """Compare same-day full-lot alternatives using the farm's remaining truck capacity.
+
+        Fetch the report without a crop filter to include markets missing the selected price.
+        The report's `markets` field remains the normalized, dated input for the optimizer.
+        """
+        market_ids = {market.id for market in self.enriched_markets}
+        unknown = (request.price_overrides_paise_per_kg.keys() | request.market_terms.keys()) - market_ids
+        if unknown:
+            raise ValueError(f"Unknown comparison markets: {', '.join(sorted(unknown))}")
+
+        options = [self._compare_market(market, request) for market in self.enriched_markets]
+        options.sort(key=lambda option: (not option.feasible, -(option.net_returns_paise or 0), option.market_id))
+        for rank, option in enumerate(options, start=1):
+            if option.feasible:
+                option.rank = rank
+        return MarketComparison(
+            farm_id=self.farm_id, crop_id=request.crop_id, as_of=self.as_of,
+            quantity_kg=request.quantity_kg, provenance=self.provenance.model_copy(deep=True),
+            options=options,
+        )
+
+    def _compare_market(self, market: EnrichedMarket, request: MarketComparisonRequest) -> MarketOption:
+        quote = max(
+            (q for q in market.quotes if q.crop_id == request.crop_id and q.day <= self.as_of
+             and q.observation_date <= self.as_of),
+            key=lambda q: (q.day, q.observation_date), default=None,
+        )
+        terms = request.market_terms.get(market.id, MarketTerms())
+        override = request.price_overrides_paise_per_kg.get(market.id)
+        observed_price = quote.price_paise_per_kg if quote else None
+        price = observed_price if override is None else override
+        demand = quote.demand_kg if quote else None
+        assumptions = ["The full lot is saleable. Handling and other costs default to zero unless supplied."]
+        if market.source == "demo":
+            assumptions.append("Demonstration inputs are synthetic.")
+        if override is not None:
+            assumptions.append("Price is a user-supplied scenario override.")
+        if quote and quote.demand_is_assumed:
+            assumptions.append("Demand is an estimated daily capacity.")
+        if quote and quote.observation_date < self.as_of:
+            assumptions.append("The last dated quote is used as an estimate for the comparison day.")
+        transport_rate = terms.transport_cost_paise_per_kg
+        if transport_rate is None and quote:
+            transport_rate = quote.transport_cost_paise_per_kg
+            if quote.transport_cost_is_assumed:
+                assumptions.append("Transportation uses an assumed per-kg rate.")
+        elif transport_rate is not None:
+            assumptions.append("Transportation uses a user-supplied per-kg rate.")
+
+        conflicts = []
+        if not terms.available:
+            conflicts.append("Market unavailable.")
+        if price is None:
+            conflicts.append("Missing crop price.")
+        if demand is None:
+            conflicts.append("Missing crop demand.")
+        elif request.quantity_kg > demand:
+            conflicts.append("Insufficient market demand for the full lot.")
+        if not terms.transport_available or request.quantity_kg > request.remaining_truck_kg:
+            conflicts.append("Insufficient or unavailable transportation for the full lot.")
+
+        saleable = 0 if conflicts else request.quantity_kg
+        financials = {}
+        if not conflicts and price is not None and transport_rate is not None:
+            revenue = saleable * price
+            transport = saleable * transport_rate
+            handling = saleable * terms.handling_cost_paise_per_kg
+            financials = dict(
+                revenue_paise=revenue, transport_cost_paise=transport, handling_cost_paise=handling,
+                other_cost_paise=terms.other_cost_paise,
+                net_returns_paise=revenue - transport - handling - terms.other_cost_paise,
+            )
+        freshness = quote.freshness if quote else market.freshness
+        if self.provenance.is_fallback and self.provenance.is_stale and freshness != "demo":
+            freshness = "stale"
+        return MarketOption(
+            market_id=market.id, name=market.name, location=market.location.model_copy(deep=True),
+            demand_kg=demand, required_truck_kg=request.quantity_kg,
+            remaining_truck_kg=request.remaining_truck_kg, saleable_kg=saleable, source=market.source,
+            freshness=freshness, observation_date=quote.observation_date if quote else None,
+            observed_price_paise_per_kg=observed_price, price_paise_per_kg=price,
+            price_overridden=override is not None, assumptions=assumptions, conflicts=conflicts,
+            feasible=not conflicts, **financials,
+        )
 
 
 class MarketDataProvider(Protocol):
@@ -180,8 +319,8 @@ class AgmarknetConfig(BaseModel):
     stale_after_days: int = Field(default=2, ge=0)
     limit: int = Field(default=100, ge=1, le=1000)
     allow_stale_cache_fallback: bool = True
-    default_assumed_demand_kg: int = Field(default=1000, ge=0)
-    default_assumed_transport_cost_paise_per_kg: int = Field(default=150, ge=0)
+    default_assumed_demand_kg: v1.Amount = 1000
+    default_assumed_transport_cost_paise_per_kg: v1.Amount = 150
     commodity_aliases: dict[str, str] = Field(default_factory=lambda: dict(DEFAULT_COMMODITY_ALIASES))
 
     @classmethod
@@ -237,7 +376,7 @@ class FixtureMarketProvider:
                     "transport_cost_paise_per_kg": 150,
                 },
             )
-            transport_paise = int(meta["transport_cost_paise_per_kg"])
+            transport_paise = meta["transport_cost_paise_per_kg"]
             quotes: list[EnrichedQuote] = []
             for quote in market.quotes:
                 if requested_crops is not None and quote.crop_id not in requested_crops:
@@ -369,11 +508,11 @@ def _quintal_inr_to_paise_per_kg(raw_value: Any, *, field_name: str, required: b
     if isinstance(raw_value, bool):
         raise MarketDataError(f"Invalid boolean in AGMARKNET price field '{field_name}'.")
     try:
-        inr_per_quintal = float(raw_value)
-    except (TypeError, ValueError) as exc:
+        inr_per_quintal = Decimal(str(raw_value))
+    except InvalidOperation as exc:
         raise MarketDataError(f"Non-numeric AGMARKNET price '{field_name}': {raw_value!r}") from exc
-    if inr_per_quintal < 0:
-        raise MarketDataError(f"Negative AGMARKNET price '{field_name}': {inr_per_quintal}")
+    if not inr_per_quintal.is_finite() or not 0 <= inr_per_quintal <= 9007199254740991:
+        raise MarketDataError(f"Out-of-range AGMARKNET price '{field_name}': {inr_per_quintal}")
     # 1 quintal = 100 kg and 1 INR = 100 paise -> INR/quintal == paise/kg.
     return int(round(inr_per_quintal))
 

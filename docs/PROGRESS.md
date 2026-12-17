@@ -14,7 +14,7 @@ Foundation snapshot Â· 17 December 2026
 | A5 | Weather, market, LangGraph state, and Bedrock foundation implemented in `backend/app/intelligence/`. Verified 16 mocked unit tests (`unittest`) covering Open-Meteo, AGMARKNET, winter scenarios, caching, failures, and grounded fallback. | Build full LangGraph workflow; wire to A3 endpoints and A4 outputs once ready. Add `httpx`/`boto3`/`langgraph` pins with A3 if live/AWS adapters are enabled in runtime container. |
 | A3 | Health live locally, other routes stubbed | Implement repository and farm CRUD |
 | A4 | Whole-farm decision simulation, batch inventory and independent schedule replay implemented. Replan now applies worker, truck, storage and weather crisis limits on the event day and creates a new plan; simulation validates crop, market and quote availability before solving. 68 pytest cases pass. | API integration needs a representation for infeasible simulation alternatives. |
-| A5 | Synthetic inputs ready | Implement adapters and evidence-based explanations |
+| A5 | `MarketReport.compare` ranks feasible full-lot sales in integer paise using dated quotes, remaining truck capacity, demand, and scenario costs. Overrides leave the normalized `MarketReport.markets` optimizer input intact. | Connect a comparison endpoint and UI through the API and contract owners when needed. |
 | A6 | Local SQLite Docker image, Compose, CI, and AWS templates are ready. No cloud resources were created. | Human approval before any Beanstalk, Amplify, DynamoDB, S3, or Bedrock setup. |
 
 The rows describe repository readiness. No agent implementation work is running. No P0 feature is signed off. P1 remains parked.
