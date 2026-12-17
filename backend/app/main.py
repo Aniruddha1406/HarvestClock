@@ -4,11 +4,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .api.runtime import register_default_integrations
 from .api.v1 import router
 from .database.factory import get_repository
 from .observability import configure_logging, log_event
-from .api.integrations import register_optimizer
-from .api.optimizer_adapter import OptimizerService
 
 
 def cors_origins() -> list[str]:
@@ -22,7 +21,7 @@ def cors_origins() -> list[str]:
 async def lifespan(_app: FastAPI):
     configure_logging()
     get_repository()
-    register_optimizer(OptimizerService())
+    register_default_integrations()
     log_event("api.ready", version="v1")
     yield
 

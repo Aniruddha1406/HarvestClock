@@ -28,7 +28,7 @@ from ..intelligence.weather import (
 from ..models import v1 as dto
 from ..optimizer.profit import Tariff
 from ..optimizer.scheduler import SolverResult, solve
-from ..optimizer.simulator import simulate as run_lot_simulation
+from ..optimizer.simulator import SimulationAssumptions, simulate as run_lot_simulation
 from .integrations import register_intelligence, register_optimizer
 from .optimizer_adapter import OptimizerService
 
@@ -390,8 +390,33 @@ class IntegratedOptimizer:
         warnings: list[str] = []
         weather_report = self._optional_weather_report(farm, as_of=request.as_of, warnings=warnings)
         tariff = self._weather_tariff(farm, weather_report)
+        if request.transportation_cost_paise_per_kg is not None:
+            tariff = tariff.model_copy(
+                update={"transport_paise_per_kg": request.transportation_cost_paise_per_kg}
+            )
+        if request.weather_loss_pct is not None:
+            yield_losses = dict(tariff.weather_yield_loss_pct)
+            yield_losses[(request.crop_id, request.as_of)] = request.weather_loss_pct
+            tariff = tariff.model_copy(update={"weather_yield_loss_pct": yield_losses})
 
-        results = run_lot_simulation(farm, markets, request, tariff=tariff)
+        assumptions = SimulationAssumptions(
+            prices_by_day={
+                day: request.expected_price_paise_per_kg
+                for day in {request.as_of, request.compare_day}
+            }
+            if request.expected_price_paise_per_kg is not None
+            else {},
+            workers=request.labour_availability,
+            storage_paise_per_kg_night=request.storage_cost_paise_per_kg_night,
+        )
+
+        results = run_lot_simulation(
+            farm,
+            markets,
+            request,
+            tariff=tariff,
+            assumptions=assumptions,
+        )
         infeasible = [name for name, res in results.items() if res.amounts_paise is None]
         if infeasible:
             raise Conflict(
@@ -449,7 +474,85 @@ class IntegratedOptimizer:
         markets: dto.Markets,
         current: dto.HarvestPlan,
     ) -> dto.OptimizationResult:
-        return OptimizerService().replan(request, farm, markets, current)
+        del current
+        event = request.event
+        pct = event.unavailable_pct
+
+        daily_resource_limits: dict[date, dict[str, int]] = {}
+        harvest_limits: dict[tuple[str, date], int] = {}
+        if event.kind == "worker_shortage":
+            daily_resource_limits[event.day] = {
+                "workers": farm.resources.workers * (100 - pct) // 100
+            }
+        elif event.kind == "truck_loss":
+            daily_resource_limits[event.day] = {
+                "truck_kg_per_day": farm.resources.truck_kg_per_day * (100 - pct) // 100
+            }
+        elif event.kind == "storage_loss":
+            daily_resource_limits[event.day] = {
+                "storage_capacity_kg": farm.resources.storage.capacity_kg * (100 - pct) // 100
+            }
+
+        if event.kind in {"frost", "heavy_rain"}:
+            crop_ids = set(event.affected_crop_ids) or {crop.id for crop in farm.crops}
+            unknown_crop_ids = crop_ids - {crop.id for crop in farm.crops}
+            if unknown_crop_ids:
+                raise HTTPException(
+                    422,
+                    f"Crisis event references unknown crops: {', '.join(sorted(unknown_crop_ids))}.",
+                )
+            harvest_limits.update(
+                {
+                    (crop_id, event.day): next(
+                        crop.quantity_kg for crop in farm.crops if crop.id == crop_id
+                    )
+                    * (100 - pct)
+                    // 100
+                    for crop_id in crop_ids
+                }
+            )
+
+        warnings: list[str] = []
+        weather_report = self._optional_weather_report(farm, as_of=request.as_of, warnings=warnings)
+        tariff = self._weather_tariff(farm, weather_report)
+
+        solver_result = solve(
+            farm,
+            markets,
+            request,
+            tariff=tariff,
+            daily_resource_limits=daily_resource_limits,
+            harvest_limits=harvest_limits,
+        )
+        if solver_result.status not in ("optimal", "feasible") or solver_result.amounts_paise is None:
+            raise Conflict(
+                f"Replanning {solver_result.status}: no feasible harvest plan after {event.kind} on {event.day.isoformat()}."
+            )
+
+        allocations = _build_allocations(solver_result, markets)
+        totals = dto.Returns(
+            revenue_paise=solver_result.amounts_paise["revenue"],
+            cost_paise=solver_result.amounts_paise["cost"],
+            net_paise=solver_result.amounts_paise["net"],
+        )
+        plan = dto.HarvestPlan(
+            id=str(uuid.uuid4()),
+            farm_id=farm.id,
+            status="draft",
+            allocations=allocations,
+            totals=totals,
+            source=farm.source,
+        )
+        return dto.OptimizationResult(
+            plan=plan,
+            explanation=dto.AIExplanation(
+                generator="demo" if farm.source == "demo" else "rules",
+                summary=f"Replanned after {event.kind} on {event.day.isoformat()}.",
+                reasons=[f"Crisis unavailable capacity: {pct}%."],
+                assumptions=[],
+            ),
+            warnings=[*warnings, *solver_result.conflicts],
+        )
 
 
 def register_default_integrations() -> None:
