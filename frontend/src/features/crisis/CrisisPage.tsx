@@ -16,7 +16,7 @@ type Props = {
   onGenerate: () => void
   generating: boolean
   planError: string | null
-  onApproved: (result: OptimizationResult) => void
+  onApproved: (result: OptimizationResult, event: ReplanRequest["event"]) => void
 }
 
 const eventLabels = {
@@ -64,7 +64,7 @@ export function CrisisPage({ farm, result, stale, markets, today, connected, onC
       const approved = await liveApi.approvePlan(comparison.revised.plan.id, farm.id)
       const revised = { ...comparison.revised, plan: approved }
       setComparison({ ...comparison, revised })
-      onApproved(revised)
+      onApproved(revised, comparison.event)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Approval failed.")
     } finally {
