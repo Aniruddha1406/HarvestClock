@@ -56,7 +56,7 @@ def test_operation(path, method, op):
     }
     if name in exact:
         assert result.status_code == 200 and result.json() == response
-    elif name in {"optimize", "simulate", "replan"}:
+    elif name in {"optimize", "simulate", "replan", "chat"}:
         assert result.status_code == 200
         validate(result.json(), next(v for k, v in op["responses"].items() if k.startswith("2")))
     elif name == "create_farm":

@@ -8,6 +8,7 @@ import {
   liveApi,
   type DataMode,
   type Farm,
+  type FarmAdvisoriesResponse,
   type Markets,
   type OptimizationResult,
   type ReplanRequest,
@@ -18,6 +19,7 @@ import {
 import { Landing } from "./pages/Landing"
 import { Onboarding } from "./pages/Onboarding"
 import { Dashboard, WEATHER_PLACES, type Intelligence } from "./pages/Dashboard"
+import { AssistantPage } from "./pages/AssistantPage"
 import { FarmPage } from "./pages/FarmPage"
 import { MarketsPage, type FeedState } from "./pages/MarketsPage"
 import { SimulatorPage } from "./pages/SimulatorPage"
@@ -63,6 +65,7 @@ export function App() {
   const pendingOnboarding = useRef<{ localId: string; backendId: string } | null>(null)
   const [weatherFeed, setWeatherFeed] = useState<FeedState<WeatherForecast>>(emptyFeed)
   const [marketsFeed, setMarketsFeed] = useState<FeedState<Markets>>(emptyFeed)
+  const [advisories, setAdvisories] = useState<FarmAdvisoriesResponse | null>(null)
   const [planFeed, setPlanFeed] = useState<FeedState<OptimizationResult>>(emptyFeed)
   const [confirmedCrisisEvents, setConfirmedCrisisEvents] = useState<ReplanRequest["event"][]>([])
   const [weatherPlaceId, setWeatherPlaceId] = useState(() => localStorage.getItem(WEATHER_PLACE_KEY) ?? "farm")
@@ -92,10 +95,14 @@ export function App() {
     setWeatherFeed(prev => ({ ...prev, loading: true, error: null, unavailable: false }))
     setMarketsFeed(prev => ({ ...prev, loading: true, error: null, unavailable: false }))
 
-    const [weatherRes, marketsRes] = await Promise.allSettled([
+    const [weatherRes, marketsRes, advisoriesRes] = await Promise.allSettled([
       liveApi.getWeather(farmId, weatherCoordsFor(placeId)),
       liveApi.getMarkets(farmId),
+      liveApi.getAdvisories(farmId, weatherCoordsFor(placeId)),
     ])
+    if (advisoriesRes.status === "fulfilled") {
+      setAdvisories(advisoriesRes.value)
+    }
 
     if (weatherRes.status === "fulfilled") {
       setWeatherFeed({
@@ -154,6 +161,9 @@ export function App() {
             }).catch(cause => {
               if (active) setWeatherFeed({ ...emptyFeed<WeatherForecast>(), error: cause instanceof Error ? cause.message : "Weather unavailable.", unavailable: true })
             })
+            void liveApi.getAdvisories(s.farm.id, weatherCoordsFor(weatherPlaceId)).then(adv => {
+              if (active) setAdvisories(adv)
+            }).catch(() => {})
           }
           setMarketsFeed({
             data: s?.pristine ? d.markets : null,
@@ -380,6 +390,7 @@ export function App() {
         mode={mode}
         weatherFeed={weatherFeed}
         planFeed={planStale ? { ...planFeed, data: null } : planFeed}
+        advisories={advisories}
         weatherPlaceId={weatherPlaceId}
         onSelectWeatherPlace={placeId => {
           localStorage.setItem(WEATHER_PLACE_KEY, placeId)
@@ -390,6 +401,7 @@ export function App() {
           }).catch(cause => {
             setWeatherFeed({ ...emptyFeed<WeatherForecast>(), error: cause instanceof Error ? cause.message : "Weather unavailable.", unavailable: true })
           })
+          void liveApi.getAdvisories(snapshot.farm.id, weatherCoordsFor(placeId)).then(setAdvisories).catch(() => {})
         }}
         onRefreshWeather={() => {
           setWeatherFeed(prev => ({ ...prev, loading: true }))
@@ -434,7 +446,7 @@ export function App() {
         markets={marketsFeed.data} weather={weatherFeed.data ?? data?.weather} today={today} connected={mode === "live"}
         onConnect={() => handleModeChange("live")} onGenerate={() => void handleGeneratePlan()}
         generating={planFeed.loading} planError={planFeed.error} onApproved={handleApproveRevisedPlan}/>}/>
-      <Route path="assistant" element={<div className="page-stack"><h1>AI Assistant</h1><Card><Empty title="Grounded answers for your farm"><p>Farm-evidence retrieval and conversational guidance are pending.</p></Empty></Card></div>}/>
+      <Route path="assistant" element={snapshot && <AssistantPage farm={snapshot.farm}/>}/>
     </Route>
     <Route path="*" element={<Empty title="This path is still unplanted"><Button onClick={() => navigate("/")}>Back to home</Button></Empty>}/>
   </Routes></>

@@ -168,9 +168,53 @@ class IntegratedIntelligence:
         )
         return _remap_market_report_crops(report, slug_to_crop_ids)
 
+    def get_advisories(
+        self,
+        farm: dto.Farm,
+        *,
+        latitude: float | None = None,
+        longitude: float | None = None,
+    ):
+        from ..intelligence.advisory import build_farm_advisories
+
+        weather: WeatherReport | None = None
+        try:
+            if latitude is not None and longitude is not None:
+                weather = get_weather_service().get_weather(
+                    farm_id=farm.id,
+                    latitude=latitude,
+                    longitude=longitude,
+                    as_of=now_ist().date(),
+                    timezone_name=farm.timezone,
+                    use_live=True,
+                    allow_fallback=False,
+                )
+            else:
+                weather = self.get_weather_report(farm)
+        except WeatherProviderError:
+            weather = None
+        return build_farm_advisories(farm, weather)
+
+    def chat_with_farm(self, farm: dto.Farm, message: str, language: str) -> dto.AIExplanation:
+        from ..intelligence.advisory import answer_farm_question
+
+        weather: WeatherReport | None = None
+        try:
+            weather = self.get_weather_report(farm)
+        except WeatherProviderError:
+            weather = None
+
+        markets: dto.Markets | None = None
+        try:
+            markets = self.get_market_report(farm, force_live=True).markets
+        except MarketDataError:
+            markets = None
+
+        return answer_farm_question(farm, message, language, weather=weather, markets=markets)
+
     def explain(self, farm_id: str, message: str, language: str) -> dto.AIExplanation:
         del farm_id, message, language
-        raise HTTPException(501, "Assistant chat has no farm-evidence retrieval or conversational workflow.")
+        raise HTTPException(501, "Assistant chat requires farm context.")
 
 
 class IntegratedOptimizer:

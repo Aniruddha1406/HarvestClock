@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from ..database.errors import Conflict, NotFound
 from ..database.factory import get_repository
 from ..database.repository import FarmRepository
+from ..intelligence.advisory import FarmAdvisoriesResponse
 from ..intelligence.market import MarketDataError
 from ..intelligence.weather import WeatherProviderError
 from ..models import v1 as dto
@@ -532,12 +533,34 @@ def approve_plan(
     return _call(approve)
 
 
+@pending.get("/advisories/{farm_id}", operation_id="get_advisories", include_in_schema=False)
+def get_advisories(
+    farm_id: dto.Id,
+    latitude: float | None = None,
+    longitude: float | None = None,
+    repo: FarmRepository = Depends(get_repository),
+) -> FarmAdvisoriesResponse:
+    if (latitude is None) != (longitude is None):
+        raise HTTPException(422, "Both latitude and longitude must be provided together.")
+    if latitude is not None and not (-90 <= latitude <= 90):
+        raise HTTPException(422, "Latitude must be between -90 and 90.")
+    if longitude is not None and not (-180 <= longitude <= 180):
+        raise HTTPException(422, "Longitude must be between -180 and 180.")
+    intelligence = current_intelligence()
+    if not isinstance(intelligence, IntegratedIntelligence):
+        raise HTTPException(501, "Contract only")
+    farm = _call(lambda: repo.get_farm(farm_id))
+    return intelligence.get_advisories(farm, latitude=latitude, longitude=longitude)
+
+
 @pending.post("/assistant/chat", operation_id="chat")
 def chat(body: dto.ChatRequest, repo: FarmRepository = Depends(get_repository)) -> dto.AIExplanation:
     intelligence = current_intelligence()
     if intelligence is None:
         raise HTTPException(501, "Contract only")
-    _call(lambda: repo.get_farm(body.farm_id))
+    farm = _call(lambda: repo.get_farm(body.farm_id))
+    if isinstance(intelligence, IntegratedIntelligence):
+        return intelligence.chat_with_farm(farm, body.message, body.language)
     return intelligence.explain(body.farm_id, body.message, body.language)
 
 

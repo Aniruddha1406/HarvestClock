@@ -18,6 +18,21 @@ export type OptimizationResult = components["schemas"]["OptimizationResult"]
 export type SimulateRequest = components["schemas"]["SimulateRequest"]
 export type Simulation = components["schemas"]["Simulation"]
 export type AIExplanation = components["schemas"]["AIExplanation"]
+export type ChatRequest = components["schemas"]["ChatRequest"]
+export type FarmAdvisory = {
+  id: string
+  category: "weather" | "spray" | "composting" | "harvest"
+  severity: "alert" | "caution" | "tip"
+  title: string
+  detail: string
+  crop_ids: string[]
+}
+export type FarmAdvisoriesResponse = {
+  farm_id: string
+  as_of: string
+  weather_summary: string
+  advisories: FarmAdvisory[]
+}
 export type Returns = components["schemas"]["Returns"]
 export type Health = components["schemas"]["Health"]
 export type DataMode = "demo" | "live"
@@ -163,6 +178,16 @@ export const liveApi = {
     }
     return request<WeatherForecast>(`/api/v1/weather/${encodeURIComponent(farmId)}?${params.toString()}`, { timeoutMs: opts?.timeoutMs })
   },
+  getAdvisories: (farmId: string, opts?: { timeoutMs?: number; latitude?: number; longitude?: number }) => {
+    const params = new URLSearchParams()
+    if (opts?.latitude !== undefined && opts?.longitude !== undefined) {
+      params.set("latitude", String(opts.latitude))
+      params.set("longitude", String(opts.longitude))
+    }
+    const qs = params.toString()
+    return request<FarmAdvisoriesResponse>(`/api/v1/advisories/${encodeURIComponent(farmId)}${qs ? `?${qs}` : ""}`, { timeoutMs: opts?.timeoutMs })
+  },
+  chat: (body: ChatRequest, timeoutMs = 30000) => request<AIExplanation>("/api/v1/assistant/chat", write("POST", body, timeoutMs)),
   getMarkets: (farmId: string, timeoutMs?: number) => request<Markets>(`/api/v1/markets/${encodeURIComponent(farmId)}?markets_live=true`, { timeoutMs }),
   optimize: (body: OptimizeRequest, timeoutMs = 45000) => request<OptimizationResult>("/api/v1/optimize?markets_live=true", write("POST", body, timeoutMs)),
   simulate: (body: SimulateRequest, timeoutMs = 60000) => request<Simulation>("/api/v1/simulate?markets_live=true", write("POST", body, timeoutMs)),
