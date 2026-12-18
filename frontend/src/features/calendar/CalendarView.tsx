@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useCallback, useState } from "react"
 import { Card, Empty } from "../../components/shared"
 import type { components } from "../../types/api"
 import {
@@ -42,6 +42,7 @@ export function CalendarView({
   const [showComparison, setShowComparison] = useState(false)
   const [refreshTrigger, setRefreshTrigger] = useState(0)
   const [approveError, setApproveError] = useState("")
+  const [carryoverNotice, setCarryoverNotice] = useState("")
   const [planDraft, setPlanDraft] = useState<PlanDraftConfig>(() =>
     buildDraftFromFarm(farm, today),
   )
@@ -112,6 +113,45 @@ export function CalendarView({
     })
   }
 
+  function openComparison() {
+    setShowComparison(true)
+    requestAnimationFrame(() => {
+      document.getElementById("hc-comparison-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })
+    })
+  }
+
+  function clearComparison() {
+    setCompareRecords([])
+    setShowComparison(false)
+  }
+
+  const handlePlansLoaded = useCallback((loaded: SavedPlanRecord[]) => {
+    const byId = new Map(loaded.map(p => [p.plan_id, p]))
+    setCompareRecords(prev => prev.map(item => byId.get(item.plan_id) ?? item))
+  }, [])
+
+  async function handleCarryover(day: string, actualHarvestKg: Record<string, number>) {
+    if (!currentResult || activeDemoRecord) return
+    setApproveError("")
+    setCarryoverNotice("")
+    const res = await liveApi.carryoverPlan(currentResult.plan.id, {
+      farm_id: farm.id,
+      day,
+      actual_harvest_kg: actualHarvestKg,
+      through: activeRecord?.through ?? planDraft.through,
+    })
+    setInspectedDemo(null)
+    setRetrievedRecord(res.saved_plan)
+    setRefreshTrigger(n => n + 1)
+    onSelectPlan?.(res.result, false)
+    const totalMoved = Object.values(res.rescheduled_kg).reduce((sum, kg) => sum + kg, 0)
+    setCarryoverNotice(
+      totalMoved > 0
+        ? `Rescheduled ${totalMoved.toLocaleString("en-IN")} kg of unfinished harvest from ${day} into "${res.saved_plan.name}".`
+        : `Recorded harvest completion for ${day} in "${res.saved_plan.name}".`,
+    )
+  }
+
   async function handleApproveActivePlan(planId: string) {
     if (activeDemoRecord) return
     setApproveError("")
@@ -160,7 +200,8 @@ export function CalendarView({
         onToggleCompare={handleToggleCompare}
         onInspectDemo={handleInspectDemo}
         onUseAsStartingPoint={handleUseDemoAsStartingPoint}
-        onCompareSelected={() => setShowComparison(true)}
+        onCompareSelected={openComparison}
+        onClearCompare={clearComparison}
       />
 
       <GeneratePlanPanel
@@ -181,7 +222,9 @@ export function CalendarView({
         onToggleCompare={handleToggleCompare}
         onRetrievePlan={handleRetrievePlan}
         onApproveActivePlan={handleApproveActivePlan}
-        onComparePlans={() => setShowComparison(true)}
+        onComparePlans={openComparison}
+        onClearCompare={clearComparison}
+        onPlansLoaded={handlePlansLoaded}
       />
 
       {approveError && <p role="alert" className="error">{approveError}</p>}
@@ -205,6 +248,12 @@ export function CalendarView({
         </p>
       )}
 
+      {carryoverNotice && (
+        <p className="notice" role="status">
+          {carryoverNotice}
+        </p>
+      )}
+
       {currentResult ? (
         <HarvestCalendar
           key={currentResult.plan.id}
@@ -212,6 +261,8 @@ export function CalendarView({
           farm={displayFarm}
           markets={currentMarkets}
           weather={currentWeather}
+          startDate={activeDemoRecord?.as_of ?? activeRecord?.as_of ?? undefined}
+          onCarryover={activeDemoRecord ? undefined : handleCarryover}
         />
       ) : (
         <Card>

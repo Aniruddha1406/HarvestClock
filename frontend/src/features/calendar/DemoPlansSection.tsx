@@ -12,6 +12,7 @@ export function DemoPlansSection({
   onInspectDemo,
   onUseAsStartingPoint,
   onCompareSelected,
+  onClearCompare,
 }: {
   activePlanId: string | null
   compareIds: string[]
@@ -19,6 +20,7 @@ export function DemoPlansSection({
   onInspectDemo: (preset: DemoPlanPreset) => void
   onUseAsStartingPoint: (preset: DemoPlanPreset) => void
   onCompareSelected: () => void
+  onClearCompare?: () => void
 }) {
   return (
     <Card title="Demo harvest plans (sample strategies)">
@@ -27,10 +29,19 @@ export function DemoPlansSection({
           Explore predefined sample strategies to see how crop mix, budget, and labour affect returns.
           Inspecting a demo plan never saves or approves it in your personal history.
         </p>
-        {compareIds.length >= 2 && (
-          <Button type="button" variant="outline" onClick={onCompareSelected}>
-            <GitCompareArrows size={15} /> Compare selected ({compareIds.length})
-          </Button>
+        {compareIds.length > 0 && (
+          <div className="hc-compare-btn-group">
+            {compareIds.length >= 2 && (
+              <Button type="button" variant="outline" onClick={onCompareSelected}>
+                <GitCompareArrows size={15} /> Compare selected ({compareIds.length}/3)
+              </Button>
+            )}
+            {onClearCompare && (
+              <Button type="button" variant="ghost" onClick={onClearCompare}>
+                Clear compare ({compareIds.length})
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
