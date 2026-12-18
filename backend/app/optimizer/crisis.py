@@ -16,8 +16,8 @@ from .scheduler import Day
 
 Percent = Annotated[int, Field(strict=True, ge=0, le=100)]
 Kind = Literal["frost", "cold_wave", "dense_fog", "reduced_daylight", "labour_shortage",
-               "vehicle_failure", "storage_failure", "market_price_decline"]
-PRIMARY = {"frost": "yield", "cold_wave": "yield", "dense_fog": "truck", "reduced_daylight": "workers",
+               "vehicle_failure", "storage_failure", "market_price_decline", "heavy_rain"]
+PRIMARY = {"heavy_rain": "yield", "frost": "yield", "cold_wave": "yield", "dense_fog": "truck", "reduced_daylight": "workers",
            "labour_shortage": "workers", "vehicle_failure": "truck", "storage_failure": "storage",
            "market_price_decline": "price"}
 
@@ -64,11 +64,11 @@ class Comparison:
 
 def replan(approved: HarvestPlan, farm: Farm, markets: Markets, request: OptimizeRequest,
            actuals: Actuals, event: Disruption, *, tariff: Tariff | None = None,
-           time_limit_seconds: float = 10, require_full_harvest: bool = False) -> Comparison:
+           time_limit_seconds: float = 10, require_full_harvest: bool = False, allow_draft: bool = False) -> Comparison:
     """Compare future operations against the executable portion of the approved commitments."""
     if not math.isfinite(time_limit_seconds) or time_limit_seconds <= 0:
         raise ValueError("Expected positive finite time limit")
-    if approved.status != "approved" or approved.farm_id != farm.id:
+    if (approved.status != "approved" and not allow_draft) or approved.farm_id != farm.id:
         raise ValueError("Expected approved plan for current farm")
     if any(row.day >= request.as_of for row in actuals.completed):
         raise ValueError("Completed activities must precede the start-of-day snapshot")
@@ -163,6 +163,9 @@ def replan(approved: HarvestPlan, farm: Farm, markets: Markets, request: Optimiz
                 if d == day and (kg := solver.value(var)):
                     sales[mid][cid] = kg
             rows.append(Day(day, values(v.harvest), values(v.workers), values(v.stored), sales, values(v.trips)))
+            rows[-1].batches = {(cid, birth): (solver.value(sale), solver.value(stock))
+                                for (cid, birth, d), (sale, stock) in v.batches.items() if d == day
+                                and (solver.value(sale) or solver.value(stock))}
         net = actuals.realized_revenue_paise - actuals.committed_cost_paise
         net += sum(solver.value(net_return(t)) for t in terms.values())
         return Outcome(solver.status_name(status).lower(), rows, net), [solver.value(q) for q in fulfilled]

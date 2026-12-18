@@ -98,6 +98,8 @@ class PlanningWorkflow:
             return {"weather_report": None}
 
     def market(self, s):
+        if s.get("markets"):
+            return {"markets": s["markets"]}
         try:
             report = self.collect(s, self.intelligence.get_market_report)
             comparisons = [report.compare(MarketComparisonRequest(crop_id=crop["id"],
@@ -129,8 +131,15 @@ class PlanningWorkflow:
                        "net": comp.revised.net_paise, "baseline_net": comp.baseline.net_paise,
                        "loss_avoided": comp.loss_avoided_paise}
             else:
-                result = solve(farm, markets, req)
+                from ..api.allocations import build_allocations
+                from ..optimizer.profit import Tariff
+                forecast = s.get("weather_forecast") or {}
+                penalties = {(c.id, date.fromisoformat(day["day"])): 100 for day in forecast.get("days", [])
+                             if day["frost_risk_pct"] >= 40 for c in farm.crops}
+                result = solve(farm, markets, req, tariff=Tariff(weather_paise_per_harvested_kg=penalties))
                 out = {"status": result.status, "days": schedule(result.schedule), **(result.amounts_paise or {})}
+                if result.amounts_paise is not None:
+                    out["allocations"] = [a.model_dump(mode="json") for a in build_allocations(result, markets)]
             return {"optimization": out, "errors": []}
         except (ValueError, KeyError) as exc:
             return {"optimization": {}, "errors": [str(exc)]}
@@ -166,8 +175,9 @@ class PlanningWorkflow:
         try:
             index = self.provider.choose(evidence, facts)
             source = type(self.provider).__name__
-        except Exception:
+        except Exception as exc:
             index, source = 0, "template"
+            evidence["provider_error"] = type(exc).__name__
         return {"evidence": evidence, "provider": source, "narrative": " ".join([facts[index],facts[1-index],review])}
 
     def conflict(self, s):
@@ -181,7 +191,7 @@ class PlanningWorkflow:
                             (s["thread_id"], json.dumps(s["optimization"])))
         return {"saved": True}
 
-    def start(self, farm, request, message, *, language="en", prior_plan=None, disruption=None, inventory=None):
+    def start(self, farm, request, message, *, language="en", prior_plan=None, disruption=None, inventory=None, markets=None, market_report=None):
         if request.farm_id != farm.id or language not in TEXT:
             raise ValueError("Invalid farm or language")
         if inventory and not disruption:
@@ -191,6 +201,8 @@ class PlanningWorkflow:
                      language=language, as_of=request.as_of.isoformat(), through=request.through.isoformat(),
                      prior_plan=prior_plan.model_dump(mode="json") if prior_plan else None,
                      crisis_event=disruption.model_dump(mode="json") if disruption else None,
+                     markets=markets.model_dump(mode="json") if markets else None,
+                     market_report=market_report.model_dump(mode="json") if market_report else None,
                      inventory=inventory or {}, saved=False)
         with self.lock:
             return self.graph.invoke(state, {"configurable":{"thread_id":thread}})

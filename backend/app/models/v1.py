@@ -154,6 +154,8 @@ class OptimizeRequest(DTO):
 
 
 class OptimizationResult(DTO):
+    baseline_net_paise: int | None = None
+    loss_avoided_paise: int | None = None
     plan: HarvestPlan
     explanation: AIExplanation
     warnings: list[Text]
@@ -165,6 +167,7 @@ class SimulateRequest(DTO):
     market_id: Id
     as_of: date
     compare_day: date
+    scenario_quantity_kg: Positive | None = None
     expected_price_paise_per_kg: Amount | None = None
     transportation_cost_paise_per_kg: Amount | None = None
     storage_cost_paise_per_kg_night: Amount | None = None

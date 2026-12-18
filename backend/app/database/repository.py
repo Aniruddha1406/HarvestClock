@@ -34,6 +34,7 @@ def simulation_key(request: dto.SimulateRequest) -> str:
             str(request.storage_cost_paise_per_kg_night),
             str(request.weather_loss_pct),
             str(request.labour_availability),
+            *([str(request.scenario_quantity_kg)] if request.scenario_quantity_kg else []),
         ]
     )
 

@@ -14,12 +14,14 @@ import {
   dateLabel,
   money,
   type DataMode,
+  type FarmAdvisoriesResponse,
   type FarmService,
   type OptimizationResult,
   type ReplanRequest,
   type Snapshot,
   type WeatherForecast,
 } from "../services/api"
+import { Card } from "../components/shared"
 import type { FeedState } from "./MarketsPage"
 
 export type Intelligence = Awaited<ReturnType<FarmService["intelligence"]>>
@@ -53,6 +55,7 @@ export function Dashboard({
   mode,
   weatherFeed,
   planFeed,
+  advisories,
   weatherPlaceId,
   onSelectWeatherPlace,
   onRefreshWeather,
@@ -66,6 +69,7 @@ export function Dashboard({
   mode: DataMode
   weatherFeed: FeedState<WeatherForecast>
   planFeed: FeedState<OptimizationResult>
+  advisories?: FarmAdvisoriesResponse | null
   weatherPlaceId?: string
   onSelectWeatherPlace?: (placeId: string) => void
   onRefreshWeather: () => void
@@ -114,6 +118,29 @@ export function Dashboard({
     <FarmTwinSlot farmName={farm.name} crops={farm.crops.length}>
       <FarmDigitalTwin farm={farm} asOf={today} plan={plan} weather={weather} simulatedEvents={simulatedEvents}/>
     </FarmTwinSlot>
+    {advisories && advisories.advisories.length > 0 && (
+      <Card title="Today's farm advisories">
+        <p className="muted">{advisories.weather_summary}</p>
+        <div className="review-list">
+          {advisories.advisories.map(item => (
+            <div key={item.id}>
+              <div>
+                <span className={`badge ${item.severity === "alert" ? "badge-amber" : "badge-green"}`}>
+                  {item.category.toUpperCase()}
+                </span>{" "}
+                <strong>{item.title}</strong>
+                <p className="small muted">{item.detail}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="actions mt">
+          <Button asChild variant="outline">
+            <Link to="/app/assistant">Ask AI Assistant <ArrowUpRight size={15}/></Link>
+          </Button>
+        </div>
+      </Card>
+    )}
     </div>
   )
 }

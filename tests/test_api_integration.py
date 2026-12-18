@@ -352,14 +352,22 @@ def test_demo_simulation_independent_strategies(client: TestClient):
     assert "outside" in mixed.json()["wait"]["reason"]
 
 
-def test_assistant_reports_missing_workflow_on_demo_and_live(client: TestClient):
-    farm_id, _ = _create_live_farm(client, with_crops=False)
+def test_assistant_chat_returns_grounded_guidance(client: TestClient):
+    farm_id, _ = _create_live_farm(client, with_crops=True)
     for candidate in ("wb-01", farm_id):
         response = client.post("/api/v1/assistant/chat", json={
-            "farm_id": candidate, "message": "What should I harvest?", "language": "en",
+            "farm_id": candidate, "message": "How should I handle composting and frost?", "language": "en",
         })
-        assert response.status_code == 501
-        assert "farm-evidence retrieval" in response.json()["detail"]
+        assert response.status_code == 200
+        body = response.json()
+        assert body["summary"]
+        assert body["reasons"]
+        assert body["generator"] in {"rules", "bedrock"}
+
+    adv = client.get(f"/api/v1/advisories/{farm_id}")
+    assert adv.status_code == 200
+    assert adv.json()["farm_id"] == farm_id
+    assert isinstance(adv.json()["advisories"], list)
 
 def _seed_live_providers(today: date, tomorrow: date) -> None:
     set_weather_service(

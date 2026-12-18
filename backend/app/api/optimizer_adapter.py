@@ -1,5 +1,5 @@
 """API adapter for the independent CP-SAT optimizer and decision simulator."""
-from datetime import date
+from datetime import timedelta
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -33,6 +33,17 @@ class OptimizerService:
         if market is None:
             raise HTTPException(422, f"Cannot simulate: unknown market_id '{request.market_id}' for farm '{farm.id}'.")
 
+        projected_days = []
+        if request.expected_price_paise_per_kg is not None:
+            markets = markets.model_copy(deep=True)
+            market = next(m for m in markets.markets if m.id == request.market_id)
+            for day in (request.as_of, request.compare_day):
+                history = [q for q in market.quotes if q.crop_id == crop.id and q.day <= day]
+                if history and not any(q.day == day for q in history):
+                    reference = max(history, key=lambda q: q.day)
+                    market.quotes.append(reference.model_copy(update={"day": day,
+                        "price_paise_per_kg": request.expected_price_paise_per_kg}))
+                    projected_days.append(f"{day}: scenario price with demand carried from {reference.day}.")
         missing_days = [
             day.isoformat()
             for day in (request.as_of, request.compare_day)
@@ -57,7 +68,9 @@ class OptimizerService:
         )
         comparison = simulate(farm, markets, request, tariff=tariff, assumptions=assumptions)
         try:
-            return comparison.to_v1()
+            result = comparison.to_v1()
+            result.explanation.assumptions.extend(projected_days)
+            return result
         except TimeoutError as exc:
             raise HTTPException(503, str(exc)) from exc
 
@@ -89,72 +102,59 @@ class OptimizerService:
         )
 
     def replan(self, request: dto.ReplanRequest, farm: dto.Farm, markets: dto.Markets, current: dto.HarvestPlan) -> dto.OptimizationResult:
-        del current
+        from ..optimizer.crisis import Actuals, Disruption, replan
+        from ..optimizer.scheduler import SolverResult
         event = request.event
-        pct = event.unavailable_pct
-
-        daily_resource_limits: dict[date, dict[str, int]] = {}
-        harvest_limits: dict[tuple[str, date], int] = {}
-        tariff = Tariff()
-        if event.kind == "worker_shortage":
-            daily_resource_limits[event.day] = {
-                "workers": farm.resources.workers * (100 - pct) // 100
-            }
-        elif event.kind == "truck_loss":
-            daily_resource_limits[event.day] = {
-                "truck_kg_per_day": farm.resources.truck_kg_per_day * (100 - pct) // 100
-            }
-        elif event.kind == "storage_loss":
-            daily_resource_limits[event.day] = {
-                "storage_capacity_kg": farm.resources.storage.capacity_kg * (100 - pct) // 100
-            }
-
-        if event.kind in {"frost", "heavy_rain"}:
-            crop_ids = set(event.affected_crop_ids) or {crop.id for crop in farm.crops}
-            unknown_crop_ids = crop_ids - {crop.id for crop in farm.crops}
-            if unknown_crop_ids:
-                raise HTTPException(422, f"Crisis event references unknown crops: {', '.join(sorted(unknown_crop_ids))}.")
-            crops_by_id = {crop.id: crop for crop in farm.crops}
-            weather_loss = {}
-            for crop_id in crop_ids:
-                crop = crops_by_id[crop_id]
-                daily_cap = min(crop.quantity_kg, farm.resources.workers * crop.kg_per_worker_day)
-                harvest_limits[(crop_id, event.day)] = daily_cap * (100 - pct) // 100
-                weather_loss[(crop_id, event.day)] = pct
-            tariff = Tariff(weather_yield_loss_pct=weather_loss)
-
-        result = solve(
-            farm,
-            markets,
-            request,
-            tariff=tariff,
-            daily_resource_limits=daily_resource_limits,
-            harvest_limits=harvest_limits,
-        )
-        if result.amounts_paise is None:
-            raise ValueError("; ".join(result.conflicts) or "Replanning is infeasible")
-
-        allocations = build_allocations(result, markets)
-        totals = dto.Returns(
-            revenue_paise=result.amounts_paise["revenue"],
-            cost_paise=result.amounts_paise["cost"],
-            net_paise=result.amounts_paise["net"],
-        )
-        plan = dto.HarvestPlan(
-            id=f"plan-{uuid4().hex[:12]}",
-            farm_id=farm.id,
-            status="draft",
-            allocations=allocations,
-            totals=totals,
-            source=farm.source,
-        )
-        return dto.OptimizationResult(
-            plan=plan,
-            explanation=dto.AIExplanation(
-                generator="rules",
-                summary=f"Replanned after {event.kind} on {event.day.isoformat()}.",
-                reasons=[f"Crisis unavailable capacity: {pct}%."],
-                assumptions=[],
+        kinds = {"worker_shortage": "labour_shortage", "storage_loss": "storage_failure", "truck_loss": "vehicle_failure"}
+        markets, projected = self.planning_market_scenario(farm, markets, request)
+        if not any(q.demand_kg > 0 and request.as_of <= q.day <= request.through
+                   for market in markets.markets for q in market.quotes):
+            raise HTTPException(422, "No market demand is available on these planning dates. Load market data or choose dates covered by your harvest plan.")
+        comparison = replan(current, farm, markets, request, Actuals(), Disruption(
+            kind=kinds.get(event.kind, event.kind), severity_pct=event.unavailable_pct, day=event.day,
+            affected_crops=event.affected_crop_ids), allow_draft=True, time_limit_seconds=20)
+        outcome = comparison.revised
+        if outcome.net_paise is None:
+            if outcome.status == "unknown":
+                raise ValueError("Crisis replanning timed out before finding a schedule. Try a shorter planning horizon.")
+            raise ValueError(f"Crisis replanning returned {outcome.status}")
+        prices = {(m.id,q.crop_id,q.day): q.price_paise_per_kg for m in markets.markets for q in m.quotes}
+        revenue = sum(prices[mid,cid,row.day] * kg for row in outcome.future
+                      for mid,load in row.sales_kg.items() for cid,kg in load.items())
+        totals = dto.Returns(revenue_paise=revenue, cost_paise=revenue-outcome.net_paise, net_paise=outcome.net_paise)
+        result = SolverResult(outcome.status, 0, outcome.future,
+                              {"revenue":revenue, "cost":totals.cost_paise,"net":totals.net_paise}, None)
+        plan = dto.HarvestPlan(id=f"plan-{uuid4().hex[:12]}", farm_id=farm.id, status="draft",
+                    allocations=build_allocations(result, markets), totals=totals, source=farm.source)
+        return dto.OptimizationResult(plan=plan, baseline_net_paise=comparison.baseline.net_paise,
+            loss_avoided_paise=comparison.loss_avoided_paise, warnings=comparison.remaining_risks + (
+                ["Future dates without quotes use the latest known price and daily demand as assumptions in both schedules."]
+                if projected else []
             ),
-            warnings=result.conflicts,
-        )
+            explanation=dto.AIExplanation(generator="rules", summary=f"Replanned for {event.kind}.",
+            reasons=[f"Solver status: {outcome.status}."], assumptions=["Start-of-horizon scenario with no opening inventory."]))
+
+
+    @staticmethod
+    def planning_market_scenario(farm: dto.Farm, markets: dto.Markets, request: dto.OptimizeRequest):
+        """Use the same dated inputs and explicit forward assumptions in both solves."""
+        markets = markets.model_copy(deep=True)
+        crop_ids = {crop.id for crop in farm.crops}
+        projected = False
+        for market in markets.markets:
+            market.quotes = [q for q in market.quotes if q.crop_id in crop_ids]
+            if market.source != "live":
+                continue
+            latest = {}
+            occupied = {(q.crop_id, q.day) for q in market.quotes}
+            for quote in sorted(market.quotes, key=lambda q: q.day):
+                if quote.day <= request.as_of:
+                    latest[quote.crop_id] = quote
+            for offset in range((request.through - request.as_of).days + 1):
+                day = request.as_of + timedelta(days=offset)
+                for crop_id, quote in latest.items():
+                    if (crop_id, day) not in occupied:
+                        market.quotes.append(quote.model_copy(update={"day": day}))
+                        projected = True
+        markets.markets = [m for m in markets.markets if m.quotes]
+        return markets, projected

@@ -71,3 +71,27 @@ def test_invalid_wait(days):
     farm, markets, req = setup_farm()
     with pytest.raises(ValueError, match="later comparison day"):
         simulate(farm, markets, req.model_copy(update={"compare_day": D + timedelta(days=days)}))
+
+def test_explicit_price_projects_prior_demand_without_mutating_quotes():
+    from backend.app.api.optimizer_adapter import OptimizerService
+    farm, markets, req = setup_farm()
+    market = markets.markets[0]
+    market.quotes = [q for q in market.quotes if q.day == req.as_of]
+    service = OptimizerService()
+    assert service.simulate(req, farm, markets, tariff=free()).wait.status == "infeasible"
+    scenario = req.model_copy(update={"expected_price_paise_per_kg": 50})
+    result = service.simulate(scenario, farm, markets, tariff=free())
+    assert result.wait.status == "feasible"
+    assert any("demand carried" in note for note in result.explanation.assumptions)
+    assert all(q.day == req.as_of for q in market.quotes)
+
+
+def test_smaller_trial_lot_shares_labour_with_other_crops():
+    farm, markets, req = setup_farm()
+    farm.crops[0].quantity_kg = 20
+    full = simulate(farm, markets, req, tariff=free())
+    partial = simulate(farm, markets, req.model_copy(update={"scenario_quantity_kg": 2}), tariff=free())
+    assert full["harvest_now"].status == "infeasible"
+    assert partial["harvest_now"].status == "optimal"
+    assert sum(row.harvested_kg["peas"] for row in partial["harvest_now"].schedule) > 0
+    assert farm.crops[0].quantity_kg == 20

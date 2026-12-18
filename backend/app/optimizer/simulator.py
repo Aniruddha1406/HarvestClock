@@ -56,7 +56,7 @@ class Comparison(Mapping[str, SolverResult]):
             reasons.append(f"{name}: {result.status} whole-farm plan, estimated net {amounts['net']} paise.")
         return Simulation(request=self.request, source=self.source, **returns,
                           explanation=AIExplanation(generator="rules", summary="Estimated whole-farm returns on a common planning horizon.",
-                                                    reasons=reasons, assumptions=["Prices and losses are planning inputs."]))
+                                                    reasons=reasons, assumptions=["Prices and losses are planning inputs."] + ([f"Scenario covers {self.request.scenario_quantity_kg} kg of the selected crop; its remaining kg stay in the field beyond this scenario. Other crop lots share available resources."] if self.request.scenario_quantity_kg else [])))
 
 
 def _changes(reference, alternative, selected):
@@ -86,6 +86,14 @@ def simulate(farm: Farm, markets: Markets, request: SimulateRequest, *,
     market = next((m for m in markets.markets if m.id == request.market_id), None)
     if crop is None or market is None:
         raise ValueError("Unknown crop or market")
+    if request.scenario_quantity_kg is not None:
+        quantity = request.scenario_quantity_kg
+        if quantity > crop.quantity_kg:
+            raise ValueError("Scenario quantity exceeds the standing crop lot")
+        if quantity < crop.quantity_kg:
+            # Keep the unselected kg in the field for subsequent planning. Allowing
+            # a duplicate quote for a second lot would double shared market demand.
+            crop.quantity_kg = quantity
     inputs = assumptions or SimulationAssumptions()
     policy = tariff or Tariff()
     resource = farm.resources
@@ -125,7 +133,7 @@ def simulate(farm: Farm, markets: Markets, request: SimulateRequest, *,
         if not crop.window_start <= pick <= crop.window_end:
             reasons.append(f"{pick} falls outside the selected crop's harvest window.")
         if crop.quantity_kg > resource.workers * crop.kg_per_worker_day:
-            reasons.append(f"Available labour cannot pick {crop.quantity_kg} kg on {pick}.")
+            reasons.append(f"Available labour cannot pick {crop.quantity_kg} kg on {pick}. This lot needs {(crop.quantity_kg + crop.kg_per_worker_day - 1) // crop.kg_per_worker_day} workers at {crop.kg_per_worker_day} kg per worker; {resource.workers} available.")
         if nights and (usable > resource.storage.capacity_kg or not resource.storage.capacity_kg):
             reasons.append(f"Cold storage has {resource.storage.capacity_kg} kg capacity for {usable} kg.")
         if nights and crop.id in policy.storage_incompatible:

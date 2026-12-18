@@ -8,7 +8,6 @@ from datetime import date, timedelta
 from fastapi import HTTPException
 
 from ..database.errors import Conflict
-from ..intelligence.advisor import IntelligenceAdvisor
 from ..intelligence.market import (
     AgmarknetConfig,
     AgmarknetMarketProvider,
@@ -17,7 +16,7 @@ from ..intelligence.market import (
     MarketReport,
     _slugify_market_id,
 )
-from ..intelligence.state import create_initial_state, now_ist
+from ..intelligence.state import now_ist
 from ..intelligence.weather import (
     DEMO_REFERENCE_AS_OF,
     WeatherProviderError,
@@ -26,8 +25,6 @@ from ..intelligence.weather import (
 )
 from ..models import v1 as dto
 from ..optimizer.profit import Tariff
-from ..optimizer.scheduler import solve
-from .allocations import build_allocations
 from .integrations import register_intelligence, register_optimizer
 from .optimizer_adapter import OptimizerService
 
@@ -205,9 +202,53 @@ class IntegratedIntelligence:
                 )
         return _remap_market_report_crops(report, slug_to_crop_ids)
 
+    def get_advisories(
+        self,
+        farm: dto.Farm,
+        *,
+        latitude: float | None = None,
+        longitude: float | None = None,
+    ):
+        from ..intelligence.advisory import build_farm_advisories
+
+        weather: WeatherReport | None = None
+        try:
+            if latitude is not None and longitude is not None:
+                weather = get_weather_service().get_weather(
+                    farm_id=farm.id,
+                    latitude=latitude,
+                    longitude=longitude,
+                    as_of=now_ist().date(),
+                    timezone_name=farm.timezone,
+                    use_live=True,
+                    allow_fallback=False,
+                )
+            else:
+                weather = self.get_weather_report(farm)
+        except WeatherProviderError:
+            weather = None
+        return build_farm_advisories(farm, weather)
+
+    def chat_with_farm(self, farm: dto.Farm, message: str, language: str) -> dto.AIExplanation:
+        from ..intelligence.advisory import answer_farm_question
+
+        weather: WeatherReport | None = None
+        try:
+            weather = self.get_weather_report(farm)
+        except WeatherProviderError:
+            weather = None
+
+        markets: dto.Markets | None = None
+        try:
+            markets = self.get_market_report(farm, force_live=True).markets
+        except MarketDataError:
+            markets = None
+
+        return answer_farm_question(farm, message, language, weather=weather, markets=markets)
+
     def explain(self, farm_id: str, message: str, language: str) -> dto.AIExplanation:
         del farm_id, message, language
-        raise HTTPException(501, "Assistant chat has no farm-evidence retrieval or conversational workflow.")
+        raise HTTPException(501, "Assistant chat requires farm context.")
 
 
 class IntegratedOptimizer:
@@ -215,7 +256,6 @@ class IntegratedOptimizer:
 
     def __init__(self, intelligence: IntegratedIntelligence | None = None) -> None:
         self._intelligence = intelligence or IntegratedIntelligence()
-        self._advisor = IntelligenceAdvisor()
 
     def _optional_weather_report(self, farm: dto.Farm, *, as_of: date, warnings: list[str]) -> WeatherReport | None:
         try:
@@ -282,14 +322,11 @@ class IntegratedOptimizer:
         if not markets.markets:
             raise HTTPException(422, "Cannot optimize: no market observations are available.")
 
+        markets, projected = OptimizerService.planning_market_scenario(farm, markets, request)
         warnings: list[str] = []
         if market_report is not None and market_report.provenance.source == "live":
-            markets, projected = self._project_live_markets(farm, markets, request)
-            if projected:
-                warnings.append(
-                    "Latest observed AGMARKNET prices were projected across crop harvest windows as planning estimates."
-                )
-
+            markets, extra_projected = self._project_live_markets(farm, markets, request)
+            projected = projected or extra_projected
         horizon_quotes = [
             q
             for m in markets.markets
@@ -302,63 +339,103 @@ class IntegratedOptimizer:
                 f"Cannot optimize: no market quotes available between {request.as_of.isoformat()} and {request.through.isoformat()}.",
             )
 
-        weather_report = self._optional_weather_report(farm, as_of=request.as_of, warnings=warnings)
-        tariff = self._weather_tariff(farm, weather_report)
+        if daily_resource_limits is not None:
+            weather_report = self._optional_weather_report(farm, as_of=request.as_of, warnings=warnings)
+            tariff = self._weather_tariff(farm, weather_report)
 
-        solver_result = solve(
-            farm,
-            markets,
-            request,
-            tariff=tariff,
-            daily_resource_limits=daily_resource_limits,
-        )
-        if solver_result.status not in ("optimal", "feasible") or solver_result.amounts_paise is None:
-            raise Conflict(
-                f"Optimization {solver_result.status}: no feasible harvest plan for the given constraints and market quotes."
+            solver_result = solve(
+                farm,
+                markets,
+                request,
+                tariff=tariff,
+                daily_resource_limits=daily_resource_limits,
+            )
+            if solver_result.status not in ("optimal", "feasible") or solver_result.amounts_paise is None:
+                raise Conflict(
+                    f"Optimization {solver_result.status}: no feasible harvest plan for the given constraints and market quotes."
+                )
+
+            allocations = build_allocations(solver_result, markets)
+            totals = dto.Returns(
+                revenue_paise=solver_result.amounts_paise["revenue"],
+                cost_paise=solver_result.amounts_paise["cost"],
+                net_paise=solver_result.amounts_paise["net"],
+            )
+            plan = dto.HarvestPlan(
+                id=str(uuid.uuid4()),
+                farm_id=farm.id,
+                status="draft",
+                allocations=allocations,
+                totals=totals,
+                source=farm.source,
             )
 
-        allocations = build_allocations(solver_result, markets)
-        totals = dto.Returns(
-            revenue_paise=solver_result.amounts_paise["revenue"],
-            cost_paise=solver_result.amounts_paise["cost"],
-            net_paise=solver_result.amounts_paise["net"],
-        )
-        plan = dto.HarvestPlan(
-            id=str(uuid.uuid4()),
-            farm_id=farm.id,
-            status="draft",
-            allocations=allocations,
-            totals=totals,
-            source=farm.source,
-        )
+            if projected:
+                warnings.append(
+                    "Future dates without quotes use the latest known price and daily demand as planning assumptions."
+                )
+            if market_report is not None:
+                warnings.extend(market_report.provenance.warnings)
+            if weather_report is not None:
+                warnings.extend(weather_report.provenance.warnings)
 
-        if market_report is not None:
-            warnings.extend(market_report.provenance.warnings)
-        if weather_report is not None:
-            warnings.extend(weather_report.provenance.warnings)
+            state = create_initial_state(
+                request_kind="optimize",
+                farm=farm,
+                as_of=request.as_of,
+                through=request.through,
+                weather_forecast=weather_report.forecast if weather_report else None,
+                weather_report=weather_report,
+                markets=markets,
+                market_report=market_report,
+                plan=plan,
+            )
+            state["warnings"] = warnings
+            advisor_result = self._advisor.explain(state)
+            explanation = advisor_result.explanation
+            if farm.source == "demo" and explanation.generator != "bedrock":
+                explanation = explanation.model_copy(update={"generator": "demo"})
 
-        state = create_initial_state(
-            request_kind="optimize",
-            farm=farm,
-            as_of=request.as_of,
-            through=request.through,
-            weather_forecast=weather_report.forecast if weather_report else None,
-            weather_report=weather_report,
-            markets=markets,
-            market_report=market_report,
-            plan=plan,
-        )
-        state["warnings"] = warnings
-        advisor_result = self._advisor.explain(state)
-        explanation = advisor_result.explanation
-        if farm.source == "demo" and explanation.generator != "bedrock":
-            explanation = explanation.model_copy(update={"generator": "demo"})
+            return dto.OptimizationResult(
+                plan=plan,
+                explanation=explanation,
+                warnings=advisor_result.warnings,
+            )
 
-        return dto.OptimizationResult(
-            plan=plan,
-            explanation=explanation,
-            warnings=advisor_result.warnings,
-        )
+        from ..intelligence.workflow import PlanningWorkflow
+        workflow = PlanningWorkflow(os.getenv("HARVESTCLOCK_WORKFLOW_DB", "data/planning.sqlite"), self._intelligence)
+        try:
+            state = workflow.start(farm, request, "Generate harvest plan", markets=markets, market_report=market_report)
+        finally:
+            workflow.db.close()
+        if state["validation"]:
+            raise Conflict("; ".join(state["validation"]))
+        out = state["optimization"]
+        provider = state["provider"]
+        warnings = list(market_report.provenance.warnings) if market_report else []
+        if projected:
+            warnings.append("Future dates without quotes use the latest known price and daily demand as planning assumptions.")
+        if provider == "template":
+            warnings.append(f"Explanation provider unavailable ({state['evidence'].get('provider_error')}). Using verified plan facts.")
+        plan = dto.HarvestPlan(id=state["thread_id"], farm_id=farm.id, status="draft", source=farm.source,
+            allocations=out["allocations"], totals=dto.Returns(revenue_paise=out["revenue"],
+            cost_paise=out["cost"], net_paise=out["net"]))
+        return dto.OptimizationResult(plan=plan, explanation=dto.AIExplanation(
+            generator="bedrock" if provider.startswith("Bedrock") else "rules",
+            summary=state["narrative"], reasons=[f"Solver status: {out['status']}."],
+            assumptions=[f"Explanation provider: {provider}."]), warnings=warnings)
+
+    def resume_approval(self, plan_id: str, farm_id: str) -> None:
+        from ..intelligence.workflow import PlanningWorkflow
+        workflow = PlanningWorkflow(os.getenv("HARVESTCLOCK_WORKFLOW_DB", "data/planning.sqlite"), self._intelligence)
+        try:
+            checkpoint = workflow.graph.get_state({"configurable": {"thread_id": plan_id}})
+            if checkpoint.next == ("human",):
+                if checkpoint.values["farm"]["id"] != farm_id:
+                    raise Conflict("Approval thread belongs to another farm")
+                workflow.resume(plan_id, True)
+        finally:
+            workflow.db.close()
 
     def simulate(
         self,

@@ -31,7 +31,7 @@ approved = workflow.resume(thread_id, True)
 
 The coordinator starts weather, market and resource collection in parallel. After joining their results, the graph selects normal planning or crisis assessment, runs CP-SAT, reconciles finances and checks the outcome. Missing inputs or an unusable schedule end at the conflict node. The advisor presents the valid plan and pauses for approval. Rejection ends the workflow. Approval saves the verified schedule in the local approved_workflow_plans table.
 
-Use one workflow instance per local service process. SQLite stores checkpoints across restarts. For multiple AWS service instances, migrate to a compatible PostgresSaver backed by RDS PostgreSQL, store approved schedules transactionally with a unique thread ID, and bind each thread to its authenticated farm owner. The current HTTP routes use the existing workspace planner. A calling application must wire start and resume to the farmer's review and approval actions.
+Use one workflow instance per local service process. SQLite stores checkpoints across restarts. For multiple AWS service instances, migrate to a compatible PostgresSaver backed by RDS PostgreSQL, store approved schedules transactionally with a unique thread ID, and bind each thread to its authenticated farm owner. The backend planning API starts this graph using the selected market snapshot. The plan ID identifies its checkpoint, and the plan approval endpoint resumes the corresponding pending thread.
 
 ## Activate Bedrock later
 

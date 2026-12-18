@@ -1,4 +1,6 @@
 {
+  "baseline_net_paise": null,
+  "loss_avoided_paise": null,
   "plan": {
     "id": "plan-2",
     "farm_id": "wb-01",

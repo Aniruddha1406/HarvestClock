@@ -385,13 +385,11 @@ export interface components {
             /**
              * Timezone
              * @constant
-             * @enum {unknown}
              */
             timezone: "Asia/Kolkata";
             /**
              * Currency
              * @constant
-             * @enum {unknown}
              */
             currency: "INR";
             resources: components["schemas"]["Resource"];
@@ -420,13 +418,11 @@ export interface components {
             /**
              * Timezone
              * @constant
-             * @enum {unknown}
              */
             timezone: "Asia/Kolkata";
             /**
              * Currency
              * @constant
-             * @enum {unknown}
              */
             currency: "INR";
             resources: components["schemas"]["Resource"];
@@ -480,13 +476,11 @@ export interface components {
             /**
              * Status
              * @constant
-             * @enum {unknown}
              */
             status: "ok";
             /**
              * Version
              * @constant
-             * @enum {unknown}
              */
             version: "v1";
         };
@@ -528,6 +522,10 @@ export interface components {
         };
         /** OptimizationResult */
         OptimizationResult: {
+            /** Baseline Net Paise */
+            baseline_net_paise?: number | null;
+            /** Loss Avoided Paise */
+            loss_avoided_paise?: number | null;
             plan: components["schemas"]["HarvestPlan"];
             explanation: components["schemas"]["AIExplanation"];
             /** Warnings */
@@ -617,6 +615,8 @@ export interface components {
              * Format: date
              */
             compare_day: string;
+            /** Scenario Quantity Kg */
+            scenario_quantity_kg?: number | null;
             /** Expected Price Paise Per Kg */
             expected_price_paise_per_kg?: number | null;
             /** Transportation Cost Paise Per Kg */
