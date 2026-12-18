@@ -385,13 +385,11 @@ export interface components {
             /**
              * Timezone
              * @constant
-             * @enum {unknown}
              */
             timezone: "Asia/Kolkata";
             /**
              * Currency
              * @constant
-             * @enum {unknown}
              */
             currency: "INR";
             resources: components["schemas"]["Resource"];
@@ -420,13 +418,11 @@ export interface components {
             /**
              * Timezone
              * @constant
-             * @enum {unknown}
              */
             timezone: "Asia/Kolkata";
             /**
              * Currency
              * @constant
-             * @enum {unknown}
              */
             currency: "INR";
             resources: components["schemas"]["Resource"];
@@ -480,13 +476,11 @@ export interface components {
             /**
              * Status
              * @constant
-             * @enum {unknown}
              */
             status: "ok";
             /**
              * Version
              * @constant
-             * @enum {unknown}
              */
             version: "v1";
         };
@@ -1104,6 +1098,8 @@ export interface operations {
         parameters: {
             query?: {
                 location_live?: boolean;
+                latitude?: number | null;
+                longitude?: number | null;
             };
             header?: never;
             path: {
@@ -1156,7 +1152,9 @@ export interface operations {
     };
     get_markets: {
         parameters: {
-            query?: never;
+            query?: {
+                markets_live?: boolean;
+            };
             header?: never;
             path: {
                 farm_id: string;
