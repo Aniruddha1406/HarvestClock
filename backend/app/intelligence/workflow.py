@@ -55,7 +55,7 @@ class PlanningWorkflow:
         self.intelligence = intelligence
         self.provider = provider or configured_provider()
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.lock = RLock()
         self.db.execute("CREATE TABLE IF NOT EXISTS approved_workflow_plans(thread TEXT PRIMARY KEY, plan TEXT)")
         graph = StateGraph(PlanningState)
