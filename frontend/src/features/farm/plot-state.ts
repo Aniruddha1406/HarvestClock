@@ -6,11 +6,15 @@ export type FarmDigitalTwinProps = {
   /** ISO calendar date in Asia/Kolkata. */
   asOf: string
   plan?: Schemas["HarvestPlan"] | null
+  revisedPlan?: Schemas["HarvestPlan"] | null
   weather?: Schemas["WeatherForecast"] | null
   observations?: Readonly<Partial<Record<string, PlotObservation>>>
   simulatedEvents?: readonly Schemas["CrisisEvent"][]
+  crisisEvent?: Schemas["CrisisEvent"] | null
   loading?: boolean
 }
+
+export type ScheduleChangeKind = "moved" | "reduced" | "added" | "cancelled" | "unchanged"
 
 export type PlotObservation = {
   source: "demo" | "live"
@@ -34,9 +38,10 @@ export const plotDate = (day: string) => dateFormat.format(new Date(day + "T00:0
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000
 const eventNames = { frost: "Frost", heavy_rain: "Heavy rain", worker_shortage: "Worker shortage", truck_loss: "Truck loss", storage_loss: "Storage loss" }
 
-export function buildPlots({ farm, asOf, plan, weather, observations, simulatedEvents }: FarmDigitalTwinProps) {
+export function buildPlots({ farm, asOf, plan, revisedPlan, weather, observations, simulatedEvents, crisisEvent }: FarmDigitalTwinProps) {
   if (!farm) return []
   const currentPlan = plan?.farm_id === farm.id ? plan : null
+  const nextPlan = revisedPlan?.farm_id === farm.id ? revisedPlan : null
   const forecast = weather?.farm_id === farm.id ? weather : null
   const allocations = new Map<string, Schemas["Allocation"]>()
   for (const row of currentPlan?.allocations ?? []) {
@@ -45,6 +50,10 @@ export function buildPlots({ farm, asOf, plan, weather, observations, simulatedE
       allocations.set(row.crop_id, row)
     }
   }
+  const allEvents = [
+    ...(simulatedEvents ?? []),
+    ...(crisisEvent ? [crisisEvent] : []),
+  ]
 
   return farm.crops.map(crop => {
     const observation = Object.hasOwn(observations ?? {}, crop.id) ? observations?.[crop.id] : undefined
@@ -52,11 +61,29 @@ export function buildPlots({ farm, asOf, plan, weather, observations, simulatedE
     const allocation = allocations.get(crop.id)
     const days = daysBetween(asOf, crop.window_start)
     const withinWindow = crop.window_start <= asOf && asOf <= crop.window_end
-    const events = (simulatedEvents ?? []).filter(event => (
+    const events = allEvents.filter(event => (
       event.day >= asOf && event.day >= crop.window_start && event.day <= crop.window_end &&
       (!event.affected_crop_ids.length || event.affected_crop_ids.includes(crop.id))
     ))
     const simulatedWeather = events.some(event => event.kind === "frost" || event.kind === "heavy_rain")
+
+    let scheduleChange: ScheduleChangeKind | null = null
+    if (currentPlan && nextPlan && !observation?.disposition) {
+      const origRows = currentPlan.allocations.filter(a => a.crop_id === crop.id)
+      const revRows = nextPlan.allocations.filter(a => a.crop_id === crop.id)
+      const origKg = origRows.reduce((s, a) => s + a.quantity_kg, 0)
+      const revKg = revRows.reduce((s, a) => s + a.quantity_kg, 0)
+      const origDays = [...new Set(origRows.map(a => `${a.harvest_day}->${a.sale_day}`))].sort().join(",")
+      const revDays = [...new Set(revRows.map(a => `${a.harvest_day}->${a.sale_day}`))].sort().join(",")
+      if (origKg > 0 && revKg === 0) scheduleChange = "cancelled"
+      else if (origKg === 0 && revKg > 0) scheduleChange = "added"
+      else if (revKg < origKg) scheduleChange = "reduced"
+      else if (origDays !== revDays) scheduleChange = "moved"
+      else scheduleChange = "unchanged"
+    }
+    const crisisAffected =
+      !observation?.disposition &&
+      (events.length > 0 || (scheduleChange !== null && scheduleChange !== "unchanged"))
     const vulnerability = observation?.weatherVulnerability
     let status: keyof typeof statuses = "unknown"
     if (observation?.disposition) status = "complete"
@@ -82,6 +109,7 @@ export function buildPlots({ farm, asOf, plan, weather, observations, simulatedE
 
     return {
       crop, status, action, weatherContext, simulatedWeather,
+      crisisAffected, scheduleChange,
       vulnerability: vulnerability?.label ?? "Crop vulnerability unassessed",
       maturity: typeof maturity === "number" && Number.isFinite(maturity) && maturity >= 0 && maturity <= 100 ? maturity : null,
       demo: farm.source === "demo" || crop.source === "demo" || observation?.source === "demo" || currentPlan?.source === "demo" || forecast?.source === "demo",

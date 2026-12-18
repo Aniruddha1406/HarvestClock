@@ -10,6 +10,7 @@ import {
   type Farm,
   type Markets,
   type OptimizationResult,
+  type ReplanRequest,
   type SimulateRequest,
   type Snapshot,
   type WeatherForecast,
@@ -21,8 +22,9 @@ import { FarmPage } from "./pages/FarmPage"
 import { MarketsPage, type FeedState } from "./pages/MarketsPage"
 import { SimulatorPage } from "./pages/SimulatorPage"
 import { Workspace } from "./pages/Workspace"
-import { CrisisPage } from "./features/crisis/CrisisPage"
+
 import { Simulator } from "./features/simulation/Simulator"
+import { CrisisPage } from "./features/crisis"
 import { Card, Empty } from "./components/shared"
 import { CalendarView } from "./features/calendar"
 import { Button } from "./components/ui/button"
@@ -61,6 +63,7 @@ export function App() {
   const [weatherFeed, setWeatherFeed] = useState<FeedState<WeatherForecast>>(emptyFeed)
   const [marketsFeed, setMarketsFeed] = useState<FeedState<Markets>>(emptyFeed)
   const [planFeed, setPlanFeed] = useState<FeedState<OptimizationResult>>(emptyFeed)
+  const [confirmedCrisisEvents, setConfirmedCrisisEvents] = useState<ReplanRequest["event"][]>([])
 
   useEffect(() => {
     let active = true
@@ -311,6 +314,46 @@ export function App() {
       }))
     }
   }
+
+  async function handleApproveRevisedPlan(
+    result: OptimizationResult,
+    event: ReplanRequest["event"],
+  ) {
+    if (!snapshot) return
+    const approved = await liveApi.approvePlan(result.plan.id, snapshot.farm.id)
+    const approvedResult: OptimizationResult = { ...result, plan: approved }
+    setPlanFeed({
+      data: approvedResult,
+      loading: false,
+      error: null,
+      unavailable: false,
+      lastUpdated: nowTimeLabel(),
+    })
+    if (mode === "demo") {
+      setData(prev => (prev ? { ...prev, plan: approved, result: approvedResult } : prev))
+    }
+    setConfirmedCrisisEvents(prev => [...prev, event])
+  }
+
+  async function handleApprovePlan(planId: string) {
+    if (!snapshot || mode !== "live") return
+    setPlanFeed(prev => ({ ...prev, loading: true, error: null }))
+    try {
+      const approved = await liveApi.approvePlan(planId, snapshot.farm.id)
+      setPlanFeed(prev =>
+        prev.data
+          ? { ...prev, loading: false, data: { ...prev.data, plan: approved }, lastUpdated: nowTimeLabel() }
+          : { ...prev, loading: false }
+      )
+    } catch (e) {
+      setPlanFeed(prev => ({
+        ...prev,
+        loading: false,
+        error: e instanceof Error ? e.message : "Could not approve plan.",
+        unavailable: e instanceof ApiError ? e.isUnavailable : false,
+      }))
+    }
+  }
   if (loading) return <div className="loading" role="status"><span className="spinner"/>Preparing your farm workspace…</div>
   return <>{error && <div className="global-error" role="alert">{error}<Button variant="ghost" onClick={() => setError("")}>Dismiss</Button></div>}<Routes>
     <Route path="/" element={<><Landing demo={() => void demo()} busy={busy} error={error} preview={preview} data={previewData}/><div className="actions"><Button asChild variant="outline"><Link to="/onboarding?mode=live">Set up with live data</Link></Button><Button variant="outline" onClick={() => { handleModeChange("live"); navigate("/app/dashboard") }}>Open backend workspace</Button></div></>}/>
@@ -333,6 +376,8 @@ export function App() {
           })
         }}
         onGeneratePlan={() => void handleGeneratePlan()}
+        onApprovePlan={planId => void handleApprovePlan(planId)}
+        simulatedEvents={confirmedCrisisEvents}
       />}/>
       <Route path="farm" element={snapshot && <FarmPage snapshot={snapshot} save={save} busy={busy} today={today} data={data}/>}/>
       <Route path="simulator" element={snapshot && (mode === "live"

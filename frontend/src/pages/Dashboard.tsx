@@ -16,6 +16,7 @@ import {
   type DataMode,
   type FarmService,
   type OptimizationResult,
+  type ReplanRequest,
   type Snapshot,
   type WeatherForecast,
 } from "../services/api"
@@ -33,6 +34,7 @@ export function Dashboard({
   onRefreshWeather,
   onGeneratePlan,
   onApprovePlan,
+  simulatedEvents,
 }: {
   snapshot: Snapshot
   data: Intelligence | null
@@ -43,6 +45,7 @@ export function Dashboard({
   onRefreshWeather: () => void
   onGeneratePlan: () => void
   onApprovePlan?: (planId: string) => void
+  simulatedEvents?: readonly ReplanRequest["event"][]
 }) {
   const { farm } = snapshot
   const plan =
@@ -81,7 +84,7 @@ export function Dashboard({
       <Reveal className="winter-outlook" delay={0.08}><img src="/images/winter.webp" alt="" width="600" height="400" loading="lazy"/><div className="weather-content"><div className="section-top"><span>WINTER WATCH</span><Snowflake size={20}/>{(mode === "live" || snapshot.pristine) && <Button variant="ghost" aria-label="Refresh weather" onClick={onRefreshWeather} disabled={weatherFeed.loading}><RefreshCw size={15}/></Button>}</div>{weather?.days.length ? <><div className="weather-temperature"><strong>{weather.days[0]?.min_temp_c}°</strong><div><span>Minimum temperature</span><span>{dateLabel(weather.as_of)} · {weather.source === "live" ? "Open-Meteo" : "Demo"} · {farm.district}</span></div></div><div className="weather-days">{weather.days.slice(0,3).map(day => <div key={day.day}><span>{dateLabel(day.day)}</span><Snowflake size={16}/><strong>{day.min_temp_c}°</strong><small>Frost {day.frost_risk_pct}%</small><small>Rain {day.rain_mm} mm</small></div>)}</div></> : weatherFeed.error ? <div className="weather-empty"><h3>Weather unavailable</h3><p role="alert">{weatherFeed.error}</p></div> : <div className="weather-empty"><h3>Weather unavailable</h3><p>Your location forecast will appear here.</p></div>}</div></Reveal>
     </div>
     <FarmTwinSlot farmName={farm.name} crops={farm.crops.length}>
-      <FarmDigitalTwin farm={farm} asOf={today} plan={plan} weather={weather}/>
+      <FarmDigitalTwin farm={farm} asOf={today} plan={plan} weather={weather} simulatedEvents={simulatedEvents}/>
     </FarmTwinSlot>
     </div>
   )
