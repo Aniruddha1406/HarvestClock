@@ -1206,7 +1206,9 @@ export interface operations {
     };
     optimize: {
         parameters: {
-            query?: never;
+            query?: {
+                markets_live?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1260,7 +1262,9 @@ export interface operations {
     };
     simulate: {
         parameters: {
-            query?: never;
+            query?: {
+                markets_live?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1314,7 +1318,9 @@ export interface operations {
     };
     replan: {
         parameters: {
-            query?: never;
+            query?: {
+                markets_live?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;

@@ -99,7 +99,7 @@ export const liveApi = {
     request<Farm>(farmPath(id) + "/crops/" + encodeURIComponent(cropId), { method: "DELETE" }),
   getPlan: (id: string) => request<HarvestPlan>(planPath(id)),
   approvePlan: (id: string, farmId: string) => request<HarvestPlan>(planPath(id) + "/approve", write("POST", { farm_id: farmId })),
-  replan: (body: ReplanRequest) => request<OptimizationResult>("/api/v1/crisis/replan", write("POST", body, 45000)),
+  replan: (body: ReplanRequest) => request<OptimizationResult>("/api/v1/crisis/replan?markets_live=true", write("POST", body, 45000)),
   health: (timeoutMs?: number) => request<Health>("/api/v1/health", { timeoutMs }),
   getFarm: (farmId: string, timeoutMs?: number) => request<Farm>(`/api/v1/farms/${encodeURIComponent(farmId)}`, { timeoutMs }),
   createFarm: (body: FarmInput, timeoutMs?: number) => request<Farm>("/api/v1/farms", { method: "POST", body: JSON.stringify(body), timeoutMs }),
@@ -112,8 +112,8 @@ export const liveApi = {
     return request<WeatherForecast>(`/api/v1/weather/${encodeURIComponent(farmId)}?${params.toString()}`, { timeoutMs: opts?.timeoutMs })
   },
   getMarkets: (farmId: string, timeoutMs?: number) => request<Markets>(`/api/v1/markets/${encodeURIComponent(farmId)}?markets_live=true`, { timeoutMs }),
-  optimize: (body: OptimizeRequest, timeoutMs = 45000) => request<OptimizationResult>("/api/v1/optimize", write("POST", body, timeoutMs)),
-  simulate: (body: SimulateRequest, timeoutMs = 60000) => request<Simulation>("/api/v1/simulate", write("POST", body, timeoutMs)),
+  optimize: (body: OptimizeRequest, timeoutMs = 45000) => request<OptimizationResult>("/api/v1/optimize?markets_live=true", write("POST", body, timeoutMs)),
+  simulate: (body: SimulateRequest, timeoutMs = 60000) => request<Simulation>("/api/v1/simulate?markets_live=true", write("POST", body, timeoutMs)),
 }
 export interface FarmService {
   preview(): Promise<Farm>
