@@ -143,7 +143,10 @@ def replan(approved: HarvestPlan, farm: Farm, markets: Markets, request: Optimiz
             model.add(sum(fulfilled) == sum(solver.value(q) for q in fulfilled))
             model.maximize(sum(net_return(t) for t in terms.values()))
             second = cp_model.CpSolver()
-            second.parameters.CopyFrom(solver.parameters)
+            if hasattr(second.parameters, "copy_from"):
+                second.parameters.copy_from(solver.parameters)
+            else:
+                second.parameters.CopyFrom(solver.parameters)
             second_status = second.solve(model)
             if second_status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
                 solver, status = second, second_status
