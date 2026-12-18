@@ -280,6 +280,22 @@ paths:
           type: boolean
           default: false
           title: Location Live
+      - name: latitude
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Latitude
+      - name: longitude
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Longitude
       responses:
         '200':
           description: Successful Response
@@ -311,6 +327,13 @@ paths:
           type: string
           pattern: ^[a-zA-Z0-9_-]{1,64}$
           title: Farm Id
+      - name: markets_live
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Markets Live
       responses:
         '200':
           description: Successful Response
