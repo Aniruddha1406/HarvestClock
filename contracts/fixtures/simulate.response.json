@@ -5,6 +5,7 @@
     "market_id": "m0",
     "as_of": "2026-12-19",
     "compare_day": "2026-12-20",
+    "scenario_quantity_kg": null,
     "expected_price_paise_per_kg": null,
     "transportation_cost_paise_per_kg": null,
     "storage_cost_paise_per_kg_night": null,

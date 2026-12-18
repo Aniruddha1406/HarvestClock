@@ -38,3 +38,7 @@ Dashboard weather requests now use the saved farm coordinates with the location_
 A5 added the local LangGraph planning workflow, SQLite approval checkpoints, mock explanations and configurable Bedrock Converse. See docs/BEDROCK_SETUP.md for the Python interface and activation steps.
 
 A0: Regenerated `contracts/openapi.yaml` from FastAPI after weather and market live-query parameters were added. Verified the OpenAPI contract test and full backend suite: 96 tests pass.
+
+Planning API now runs the LangGraph workflow and identifies the explanation provider. Crisis comparisons evaluate both schedules under one disruption. The backend simulator accepts explicit price, labour, storage and loss scenarios.
+
+Winter Crisis now offers plain-language disruption choices, allows dates through crop windows, and reports when a crop has no scheduled sales. Replanning uses the saved market snapshot when available and labels forward price and demand assumptions.

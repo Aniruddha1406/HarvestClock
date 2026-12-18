@@ -323,7 +323,7 @@ export function CrisisCalendarComparison({
       </div>
 
       <div className="hc-loss-breakdown-block">
-        <h3>Itemized estimated loss &amp; net return breakdown</h3>
+        <h3>Scheduled quantities and returns by crop</h3>
         <div className="crisis-table-wrap">
           <table className="crisis-table">
             <thead>
@@ -332,8 +332,8 @@ export function CrisisCalendarComparison({
                 <th>Total lot</th>
                 <th>Original unscheduled</th>
                 <th>Revised unscheduled</th>
-                <th>Loss avoided</th>
-                <th>Net before → after</th>
+                <th>Additional quantity scheduled</th>
+                <th>Original plan → revised estimate</th>
               </tr>
             </thead>
             <tbody>
@@ -345,12 +345,12 @@ export function CrisisCalendarComparison({
                   <td>{row.revisedUnscheduledKg.toLocaleString("en-IN")} kg</td>
                   <td>{row.lossAvoidedKg.toLocaleString("en-IN")} kg</td>
                   <td>
-                    {formatMoney(row.originalNetPaise)} <ArrowRight size={12} aria-hidden="true" />{" "}
-                    <strong>{formatMoney(row.revisedNetPaise)}</strong>{" "}
-                    <small className={row.netDeltaPaise >= 0 ? "delta-pos" : "delta-neg"}>
+                    {row.originalUnscheduledKg === row.totalKg ? "No sales scheduled" : formatMoney(row.originalNetPaise)} <ArrowRight size={12} aria-hidden="true" />{" "}
+                    <strong>{row.revisedUnscheduledKg === row.totalKg ? "No sales scheduled" : formatMoney(row.revisedNetPaise)}</strong>{" "}
+                    {row.netDeltaPaise !== 0 && <small className={row.netDeltaPaise >= 0 ? "delta-pos" : "delta-neg"}>
                       ({row.netDeltaPaise >= 0 ? "+" : ""}
                       {formatMoney(row.netDeltaPaise)})
-                    </small>
+                    </small>}
                   </td>
                 </tr>
               ))}

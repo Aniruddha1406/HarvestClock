@@ -256,6 +256,7 @@ def _build_plan_record(
     through: date,
     name: str,
     strategy: str = "custom",
+    markets: dto.Markets | None = None,
 ) -> dict:
     plan = result.plan
     in_hash, out_hash = _plan_fingerprints(farm=farm, result=result, as_of=as_of, through=through)
@@ -280,6 +281,7 @@ def _build_plan_record(
         "plan": plan.model_dump(mode="json"),
         "explanation": result.explanation.model_dump(mode="json"),
         "warnings": list(result.warnings),
+        **({"market_snapshot": markets.model_dump(mode="json")} if markets is not None else {}),
     }
 
 
@@ -331,6 +333,7 @@ def optimize(
                 result=result,
                 as_of=body.as_of,
                 through=body.through,
+                markets=markets,
                 name=f"Harvest Plan ({body.as_of.isoformat()} to {body.through.isoformat()})",
             )
         )
@@ -376,8 +379,14 @@ def replan(
         if current.farm_id != body.farm_id:
             raise Conflict("Plan belongs to another farm")
         farm = repo.get_farm(body.farm_id)
-        markets, _ = _resolve_markets_for_planning(farm, body.as_of, repo, markets_live=markets_live)
+        snapshot = repo.get_plan_record(current.id, farm.id).get("market_snapshot")
+        if snapshot:
+            markets = dto.Markets.model_validate(snapshot)
+        else:
+            markets, _ = _resolve_markets_for_planning(farm, body.as_of, repo, markets_live=markets_live)
         result = optimizer.replan(body, farm, markets, current)
+        if not snapshot:
+            result.warnings.append("The original plan has no saved market snapshot. Both schedules use the available market inputs for this run.")
         if result.plan.id == current.id:
             raise Conflict("Replan must create a new plan id")
         repo.insert_plan(result.plan)
@@ -387,6 +396,7 @@ def replan(
                 result=result,
                 as_of=body.as_of,
                 through=body.through,
+                markets=markets,
                 name=f"Crisis Replan ({body.event.kind.replace('_', ' ')})",
             )
         )
@@ -463,6 +473,7 @@ def generate_plan(body: GeneratePlanRequest, repo: FarmRepository = Depends(get_
                 as_of=body.as_of,
                 through=body.through,
                 name=custom_name,
+                markets=markets,
                 strategy=body.strategy,
             )
         )
@@ -510,7 +521,15 @@ def approve_plan(
     body: dto.Approval,
     repo: FarmRepository = Depends(get_repository),
 ) -> dto.HarvestPlan:
-    return _call(lambda: repo.approve_plan(id, body.farm_id))
+    def approve():
+        plan = repo.get_plan(id)
+        if plan.farm_id != body.farm_id:
+            raise Conflict("Plan belongs to another farm")
+        optimizer = current_optimizer()
+        if isinstance(optimizer, IntegratedOptimizer):
+            optimizer.resume_approval(id, plan.farm_id)
+        return repo.approve_plan(id, body.farm_id)
+    return _call(approve)
 
 
 @pending.post("/assistant/chat", operation_id="chat")

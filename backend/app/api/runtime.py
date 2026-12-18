@@ -2,13 +2,11 @@
 from __future__ import annotations
 
 import os
-import uuid
 from datetime import date
 
 from fastapi import HTTPException
 
 from ..database.errors import Conflict
-from ..intelligence.advisor import IntelligenceAdvisor
 from ..intelligence.market import (
     AgmarknetConfig,
     AgmarknetMarketProvider,
@@ -17,7 +15,7 @@ from ..intelligence.market import (
     MarketReport,
     _slugify_market_id,
 )
-from ..intelligence.state import create_initial_state, now_ist
+from ..intelligence.state import now_ist
 from ..intelligence.weather import (
     DEMO_REFERENCE_AS_OF,
     WeatherProviderError,
@@ -26,8 +24,6 @@ from ..intelligence.weather import (
 )
 from ..models import v1 as dto
 from ..optimizer.profit import Tariff
-from ..optimizer.scheduler import solve
-from .allocations import build_allocations
 from .integrations import register_intelligence, register_optimizer
 from .optimizer_adapter import OptimizerService
 
@@ -182,7 +178,6 @@ class IntegratedOptimizer:
 
     def __init__(self, intelligence: IntegratedIntelligence | None = None) -> None:
         self._intelligence = intelligence or IntegratedIntelligence()
-        self._advisor = IntelligenceAdvisor()
 
     def _optional_weather_report(self, farm: dto.Farm, *, as_of: date, warnings: list[str]) -> WeatherReport | None:
         try:
@@ -216,6 +211,7 @@ class IntegratedOptimizer:
         if not markets.markets:
             raise HTTPException(422, "Cannot optimize: no market observations are available.")
 
+        markets, projected = OptimizerService.planning_market_scenario(farm, markets, request)
         horizon_quotes = [
             q
             for m in markets.markets
@@ -228,58 +224,40 @@ class IntegratedOptimizer:
                 f"Cannot optimize: no market quotes available between {request.as_of.isoformat()} and {request.through.isoformat()}.",
             )
 
-        warnings: list[str] = []
-        weather_report = self._optional_weather_report(farm, as_of=request.as_of, warnings=warnings)
-        tariff = self._weather_tariff(farm, weather_report)
+        from ..intelligence.workflow import PlanningWorkflow
+        workflow = PlanningWorkflow(os.getenv("HARVESTCLOCK_WORKFLOW_DB", "data/planning.sqlite"), self._intelligence)
+        try:
+            state = workflow.start(farm, request, "Generate harvest plan", markets=markets, market_report=market_report)
+        finally:
+            workflow.db.close()
+        if state["validation"]:
+            raise Conflict("; ".join(state["validation"]))
+        out = state["optimization"]
+        provider = state["provider"]
+        warnings = list(market_report.provenance.warnings) if market_report else []
+        if projected:
+            warnings.append("Future dates without quotes use the latest known price and daily demand as planning assumptions.")
+        if provider == "template":
+            warnings.append(f"Explanation provider unavailable ({state['evidence'].get('provider_error')}). Using verified plan facts.")
+        plan = dto.HarvestPlan(id=state["thread_id"], farm_id=farm.id, status="draft", source=farm.source,
+            allocations=out["allocations"], totals=dto.Returns(revenue_paise=out["revenue"],
+            cost_paise=out["cost"], net_paise=out["net"]))
+        return dto.OptimizationResult(plan=plan, explanation=dto.AIExplanation(
+            generator="bedrock" if provider.startswith("Bedrock") else "rules",
+            summary=state["narrative"], reasons=[f"Solver status: {out['status']}."],
+            assumptions=[f"Explanation provider: {provider}."]), warnings=warnings)
 
-        solver_result = solve(farm, markets, request, tariff=tariff)
-        if solver_result.status not in ("optimal", "feasible") or solver_result.amounts_paise is None:
-            raise Conflict(
-                f"Optimization {solver_result.status}: no feasible harvest plan for the given constraints and market quotes."
-            )
-
-        allocations = build_allocations(solver_result, markets)
-        totals = dto.Returns(
-            revenue_paise=solver_result.amounts_paise["revenue"],
-            cost_paise=solver_result.amounts_paise["cost"],
-            net_paise=solver_result.amounts_paise["net"],
-        )
-        plan = dto.HarvestPlan(
-            id=str(uuid.uuid4()),
-            farm_id=farm.id,
-            status="draft",
-            allocations=allocations,
-            totals=totals,
-            source=farm.source,
-        )
-
-        if market_report is not None:
-            warnings.extend(market_report.provenance.warnings)
-        if weather_report is not None:
-            warnings.extend(weather_report.provenance.warnings)
-
-        state = create_initial_state(
-            request_kind="optimize",
-            farm=farm,
-            as_of=request.as_of,
-            through=request.through,
-            weather_forecast=weather_report.forecast if weather_report else None,
-            weather_report=weather_report,
-            markets=markets,
-            market_report=market_report,
-            plan=plan,
-        )
-        state["warnings"] = warnings
-        advisor_result = self._advisor.explain(state)
-        explanation = advisor_result.explanation
-        if farm.source == "demo":
-            explanation = explanation.model_copy(update={"generator": "demo"})
-
-        return dto.OptimizationResult(
-            plan=plan,
-            explanation=explanation,
-            warnings=advisor_result.warnings,
-        )
+    def resume_approval(self, plan_id: str, farm_id: str) -> None:
+        from ..intelligence.workflow import PlanningWorkflow
+        workflow = PlanningWorkflow(os.getenv("HARVESTCLOCK_WORKFLOW_DB", "data/planning.sqlite"), self._intelligence)
+        try:
+            checkpoint = workflow.graph.get_state({"configurable": {"thread_id": plan_id}})
+            if checkpoint.next == ("human",):
+                if checkpoint.values["farm"]["id"] != farm_id:
+                    raise Conflict("Approval thread belongs to another farm")
+                workflow.resume(plan_id, True)
+        finally:
+            workflow.db.close()
 
     def simulate(
         self,

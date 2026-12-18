@@ -21,12 +21,20 @@ type Props = {
 }
 
 const eventLabels = {
-  worker_shortage: "Worker shortage",
-  truck_loss: "Truck capacity loss",
-  storage_loss: "Cold storage loss",
+  worker_shortage: "Some workers cannot come",
+  truck_loss: "Truck breakdown or reduced transport",
+  storage_loss: "Cold storage outage",
   frost: "Frost",
   heavy_rain: "Heavy rain",
 } satisfies Record<ReplanRequest["event"]["kind"], string>
+
+const severityOptions = {
+  worker_shortage: [[25, "A few workers are out"], [50, "About half the crew is out"], [100, "No workers can come"]],
+  truck_loss: [[25, "Fewer loads than usual"], [50, "About half the usual loads"], [100, "No truck available"]],
+  storage_loss: [[25, "Some space is unusable"], [50, "About half the space is unusable"], [100, "Cold store is closed"]],
+  frost: [[25, "Light frost impact"], [50, "Moderate frost impact"], [75, "Severe frost impact"]],
+  heavy_rain: [[25, "Light rain impact"], [50, "Moderate rain impact"], [75, "Severe rain impact"]],
+} as const
 
 export function CrisisPage({ farm, result, stale, markets, weather, today, connected, onConnect, onGenerate, generating, planError, onApproved }: Props) {
   const [comparison, setComparison] = useState<{ original: OptimizationResult; revised: OptimizationResult; event: ReplanRequest["event"]; asOf: string } | null>(null)
@@ -35,10 +43,11 @@ export function CrisisPage({ farm, result, stale, markets, weather, today, conne
   const current = result?.plan.farm_id === farm.id ? result : null
   const dates = current?.plan.allocations.flatMap(row => [row.harvest_day, row.sale_day]).sort() ?? []
   const asOf = dates[0] && dates[0] < today ? dates[0] : today
-  const through = dates.at(-1) && dates.at(-1)! > today ? dates.at(-1)! : today
+  const through = [today, ...dates, ...farm.crops.map(crop => crop.window_end)].sort().at(-1)!
+  const defaultDay = dates.find(day => day >= asOf) ?? asOf
   const [kind, setKind] = useState<ReplanRequest["event"]["kind"]>("worker_shortage")
-  const [eventDay, setEventDay] = useState(asOf)
-  const [lossPct, setLossPct] = useState(75)
+  const [eventDay, setEventDay] = useState("")
+  const [lossPct, setLossPct] = useState(50)
   const calendarMarkets = markets ?? { farm_id: farm.id, as_of: asOf, markets: [] }
   const calendarWeather = weather?.farm_id === farm.id ? weather : undefined
 
@@ -88,10 +97,20 @@ export function CrisisPage({ farm, result, stale, markets, weather, today, conne
     </Empty></Card> : <Card title="Model a one-day disruption">
       <form className="form-stack" onSubmit={replan}>
         <div className="form-grid">
-          <Field label="Disruption"><select name="kind" value={kind} onChange={e => setKind(e.target.value as ReplanRequest["event"]["kind"])}>{Object.entries(eventLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></Field>
-          <Field label="Event day"><input name="day" type="date" min={asOf} max={through} value={eventDay} onChange={e => setEventDay(e.target.value)} required/></Field>
-          <Field label="Unavailable capacity (%)"><input name="loss" type="number" min="1" max="100" step="1" value={lossPct} onChange={e => setLossPct(Number(e.target.value))} required/></Field>
+          <Field label="Disruption"><select name="kind" value={kind} onChange={e => { setKind(e.target.value as ReplanRequest["event"]["kind"]); setLossPct(50) }}>{Object.entries(eventLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></Field>
+          <Field label="Event day"><input name="day" type="date" min={asOf} max={through} value={eventDay || defaultDay} onChange={e => setEventDay(e.target.value)} required/></Field>
+          <Field label="What can you still do that day?">
+            <select name="loss" value={lossPct} onChange={e => setLossPct(Number(e.target.value))}>
+              {severityOptions[kind].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </Field>
         </div>
+        <p className="notice">
+          {kind === "frost" || kind === "heavy_rain"
+            ? `This scenario assumes ${lossPct}% less saleable produce harvested that day. Adjust the severity to explore a different outcome.`
+            : `This scenario assumes ${lossPct}% of your usual ${kind === "worker_shortage" ? "workforce" : kind === "truck_loss" ? "transport capacity" : "cold storage space"} is unavailable that day.`}
+          {" "}Choose any date through {through}.
+        </p>
         <Button disabled={busy}>Replan harvest</Button>
       </form>
     </Card>}
@@ -101,12 +120,14 @@ export function CrisisPage({ farm, result, stale, markets, weather, today, conne
       <Card title="Review the revision">
         <p>{eventLabels[comparison.event.kind]} on {comparison.event.day} · {comparison.event.unavailable_pct}% unavailable.</p>
         <p>
-          Original net return: <strong>{money(comparison.original.plan.totals.net_paise)}</strong> · Revised net return:{" "}
-          <strong>{money(comparison.revised.plan.totals.net_paise)}</strong> · Impact:{" "}
-          <strong>{money(comparison.revised.plan.totals.net_paise - comparison.original.plan.totals.net_paise)}</strong>
+          Original schedule under disruption: <strong>{comparison.revised.baseline_net_paise == null ? "Unavailable" : money(comparison.revised.baseline_net_paise)}</strong> · Revised net return:{" "}
+          <strong>{money(comparison.revised.plan.totals.net_paise)}</strong> · Estimated loss avoided:{" "}
+          <strong>{comparison.revised.loss_avoided_paise == null ? "Unavailable" : money(comparison.revised.loss_avoided_paise)}</strong>
         </p>
+        {!comparison.revised.plan.allocations.length && <p role="status">The revised plan schedules no sales for these dates. Check the disruption, crop windows and market demand.</p>}
+        {comparison.revised.warnings.map((warning, index) => <p key={index}>{warning}</p>)}
         {comparison.revised.plan.status === "draft"
-          ? <Button disabled={busy || stale} onClick={() => void approve()}>Approve revised plan</Button>
+          ? <Button disabled={busy || stale || !comparison.revised.plan.allocations.length} onClick={() => void approve()}>Approve revised plan</Button>
           : <p role="status">Revised plan approved. <Link to="/app/calendar">Open harvest calendar</Link></p>}
       </Card>
       <CrisisCalendarComparison

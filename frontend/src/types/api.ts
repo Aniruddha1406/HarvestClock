@@ -522,6 +522,10 @@ export interface components {
         };
         /** OptimizationResult */
         OptimizationResult: {
+            /** Baseline Net Paise */
+            baseline_net_paise?: number | null;
+            /** Loss Avoided Paise */
+            loss_avoided_paise?: number | null;
             plan: components["schemas"]["HarvestPlan"];
             explanation: components["schemas"]["AIExplanation"];
             /** Warnings */
@@ -611,6 +615,8 @@ export interface components {
              * Format: date
              */
             compare_day: string;
+            /** Scenario Quantity Kg */
+            scenario_quantity_kg?: number | null;
             /** Expected Price Paise Per Kg */
             expected_price_paise_per_kg?: number | null;
             /** Transportation Cost Paise Per Kg */
@@ -1374,7 +1380,9 @@ export interface operations {
     };
     get_plan: {
         parameters: {
-            query?: never;
+            query?: {
+                farm_id?: string | null;
+            };
             header?: never;
             path: {
                 id: string;

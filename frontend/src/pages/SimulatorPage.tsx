@@ -38,6 +38,11 @@ export function SimulatorPage({
     day.setUTCDate(day.getUTCDate() + 1)
     return day.toISOString().slice(0, 10)
   })
+  const [quantity, setQuantity] = useState("")
+  const [price, setPrice] = useState("")
+  const [workers, setWorkers] = useState("")
+  const [storage, setStorage] = useState("")
+  const [loss, setLoss] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<Simulation | null>(null)
@@ -50,8 +55,11 @@ export function SimulatorPage({
 
   function selectCrop(id: string) {
     setCropId(id)
+    setQuantity("")
     const crop = crops.find(item => item.id === id)
     if (!crop) return
+    const match = markets?.markets.find(m => m.quotes.some(q => q.crop_id === id))
+    if (match) setMarketId(match.id)
     setAsOf(crop.window_start)
     const nextDay = new Date(crop.window_start + "T00:00:00Z")
     nextDay.setUTCDate(nextDay.getUTCDate() + 1)
@@ -72,6 +80,11 @@ export function SimulatorPage({
         market_id: selectedMarketId,
         as_of: asOf,
         compare_day: compareDay,
+        scenario_quantity_kg: quantity === "" ? null : Number(quantity),
+        expected_price_paise_per_kg: price === "" ? null : Math.round(Number(price) * 100),
+        labour_availability: workers === "" ? null : Number(workers),
+        storage_cost_paise_per_kg_night: storage === "" ? null : Math.round(Number(storage) * 100),
+        weather_loss_pct: loss === "" ? null : Number(loss),
       })
       setResult(sim)
       setLastUpdated(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }))
@@ -112,7 +125,7 @@ export function SimulatorPage({
       ) : (
         <div className="farm-lower-grid">
           <Card title="Scenario parameters">
-            <form onSubmit={e => void handleSubmit(e)} className="form-stack">
+            <form onChange={() => setResult(null)} onSubmit={e => void handleSubmit(e)} className="form-stack">
               <Field label="Crop lot">
                 <select value={selectedCropId} onChange={e => selectCrop(e.target.value)}>
                   {crops.map(c => (
@@ -144,10 +157,17 @@ export function SimulatorPage({
                 />
               </Field>
               <p className="muted">
-                Each strategy currently requires the entire crop lot to be handled on the specified day.
+                Each strategy requires the quantity you select to be handled on the specified day.
                 Harvest windows, daily labour, transport, demand and storage limits can make a strategy infeasible.
-                {source === "demo" && " This farm uses demonstration data, including market quotes."}
+                {source === "demo" && " Farm inputs are demonstration data. Market sources are shown beside each market."}
               </p>
+              <Field label="Quantity to test (kg)"><input type="number" min="1" max={crops.find(c => c.id === selectedCropId)?.quantity_kg} value={quantity} placeholder="Full lot" onChange={e => setQuantity(e.target.value)}/></Field>
+              <p>Any remaining kg of this crop stay in the field for a later plan.</p>
+              <Field label="Scenario price (₹/kg)"><input type="number" min="0" step="0.01" value={price} placeholder="Use dated quotes" onChange={e => setPrice(e.target.value)}/></Field>
+              <p>A scenario price can extend an earlier quote to the selected dates using the last observed demand.</p>
+              <Field label="Scenario workers"><input type="number" min="0" value={workers} placeholder="Farm workforce" onChange={e => setWorkers(e.target.value)}/></Field>
+              <Field label="Storage (₹/kg/night)"><input type="number" min="0" step="0.01" value={storage} onChange={e => setStorage(e.target.value)}/></Field>
+              <Field label="Assumed harvest-day loss (%)"><input type="number" min="0" max="100" value={loss} onChange={e => setLoss(e.target.value)}/></Field>
               <Button disabled={loading || !asOf || compareDay <= asOf}>
                 <SlidersHorizontal size={15} /> {loading ? "Simulating…" : "Run simulation"}
               </Button>
@@ -188,6 +208,7 @@ export function SimulatorPage({
                   </div>
                 </div>
                 <p className="muted">{result.explanation.summary}</p>
+                {result.explanation.assumptions.map(note => <p key={note}>{note}</p>)}
               </div>
             )}
           </Card>

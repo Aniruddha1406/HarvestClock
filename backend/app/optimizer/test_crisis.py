@@ -64,3 +64,28 @@ def test_fully_infeasible_crisis():
                     Disruption(kind="vehicle_failure", day=D, severity_pct=100), tariff=FREE)
     assert result.baseline.status == result.revised.status == "infeasible"
     assert result.loss_avoided_paise is None
+
+
+def test_future_truck_outage_can_reschedule_using_shared_market_assumptions():
+    from ..api.optimizer_adapter import OptimizerService
+    from ..models.v1 import ReplanRequest
+
+    farm, markets, req, plan = setup()
+    event_day = D + timedelta(days=1)
+    recovery_day = D + timedelta(days=2)
+    farm.crops[0].window_end = recovery_day
+    market = markets.markets[0]
+    market.source = "live"
+    market.quotes = [market.quotes[0].model_copy(update={"price_paise_per_kg": 1000})]
+    plan.allocations[0].harvest_day = event_day
+    plan.allocations[0].sale_day = event_day
+    req = ReplanRequest(farm_id=farm.id, as_of=req.as_of, through=recovery_day, plan_id=plan.id,
+                        event={"kind": "truck_loss", "day": event_day, "unavailable_pct": 100,
+                               "affected_crop_ids": []})
+    result = OptimizerService().replan(req, farm, markets, plan)
+    assert result.baseline_net_paise == 0
+    assert result.plan.totals.net_paise > 0
+    assert result.loss_avoided_paise == result.plan.totals.net_paise
+    assert all(a.sale_day != event_day for a in result.plan.allocations)
+    assert any("planning assumptions" in warning or "as assumptions" in warning for warning in result.warnings)
+    assert [q.day for q in market.quotes] == [D]

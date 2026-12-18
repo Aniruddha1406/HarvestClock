@@ -22,11 +22,12 @@ def build_allocations(
     batches: dict[str, deque[list[object]]] = {}
     raw_rows: list[dict[str, object]] = []
 
+    workers_by_batch = {(cid, row.day): workers for row in result.schedule for cid, workers in row.workers.items()}
     for day_entry in result.schedule:
-        for cid, qty in day_entry.harvested_kg.items():
-            if qty > 0:
-                workers_used = max(1, day_entry.workers.get(cid, 1))
-                batches.setdefault(cid, deque()).append([day_entry.day, qty, workers_used])
+        batches.clear()
+        for (cid, harvest_day), (sold, _) in sorted(day_entry.batches.items()):
+            if sold:
+                batches.setdefault(cid, deque()).append([harvest_day, sold, workers_by_batch[cid, harvest_day]])
 
         for market_id, crop_sales in day_entry.sales_kg.items():
             for cid, sold_qty in crop_sales.items():
