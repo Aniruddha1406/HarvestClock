@@ -141,8 +141,14 @@ class IntegratedIntelligence:
     def forecast(self, farm: dto.Farm) -> dto.WeatherForecast:
         return self.get_weather_report(farm).forecast
 
-    def get_market_report(self, farm: dto.Farm, *, as_of: date | None = None) -> MarketReport:
-        if farm.source == "demo":
+    def get_market_report(
+        self,
+        farm: dto.Farm,
+        *,
+        as_of: date | None = None,
+        force_live: bool = False,
+    ) -> MarketReport:
+        if farm.source == "demo" and not force_live:
             crop_ids = [c.id for c in farm.crops] or None
             return FixtureMarketProvider().get_markets(
                 farm_id=farm.id,
@@ -162,7 +168,7 @@ class IntegratedIntelligence:
             district=farm.district,
             crop_ids=requested_slugs,
             use_live=True,
-            allow_fallback=False,
+            allow_fallback=force_live,
         )
         return _remap_market_report_crops(report, slug_to_crop_ids)
 

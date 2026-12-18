@@ -732,7 +732,7 @@ class AgmarknetMarketProvider:
         crops_key = tuple(sorted(crop_ids)) if crop_ids else ()
         return (state, district, crops_key, as_of)
 
-    def _fetch_live(
+    def _fetch_live_scope(
         self,
         *,
         farm_id: str,
@@ -789,6 +789,54 @@ class AgmarknetMarketProvider:
                 self._sleep(self.config.retry_backoff_seconds * (attempt + 1))
 
         raise last_exc or MarketDataError("AGMARKNET request failed.")
+
+    def _fetch_live(
+        self,
+        *,
+        farm_id: str,
+        as_of: date,
+        state: str | None,
+        district: str | None,
+        crop_ids: Sequence[str] | None,
+    ) -> MarketReport:
+        scopes: list[tuple[str | None, str | None, str | None]] = [(state, district, None)]
+        if district:
+            scopes.append(
+                (
+                    state,
+                    None,
+                    f"No AGMARKNET records found for district {district}; showing {state or 'regional'} markets.",
+                )
+            )
+        if state:
+            scopes.append(
+                (
+                    None,
+                    None,
+                    f"No AGMARKNET records found for {state}; showing national markets.",
+                )
+            )
+
+        last_empty_exc: MarketDataError | None = None
+        for scope_state, scope_district, scope_warning in scopes:
+            try:
+                report = self._fetch_live_scope(
+                    farm_id=farm_id,
+                    as_of=as_of,
+                    state=scope_state,
+                    district=scope_district,
+                    crop_ids=crop_ids,
+                )
+                if scope_warning:
+                    report.provenance.warnings.append(scope_warning)
+                return report
+            except MarketDataError as exc:
+                msg = str(exc)
+                if "zero market records" in msg or "no valid observations matching" in msg:
+                    last_empty_exc = exc
+                    continue
+                raise
+        raise last_empty_exc or MarketDataError("AGMARKNET returned zero market records.")
 
     def get_markets(
         self,

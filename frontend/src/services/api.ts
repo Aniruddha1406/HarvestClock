@@ -103,8 +103,15 @@ export const liveApi = {
   health: (timeoutMs?: number) => request<Health>("/api/v1/health", { timeoutMs }),
   getFarm: (farmId: string, timeoutMs?: number) => request<Farm>(`/api/v1/farms/${encodeURIComponent(farmId)}`, { timeoutMs }),
   createFarm: (body: FarmInput, timeoutMs?: number) => request<Farm>("/api/v1/farms", { method: "POST", body: JSON.stringify(body), timeoutMs }),
-  getWeather: (farmId: string, timeoutMs?: number) => request<WeatherForecast>(`/api/v1/weather/${encodeURIComponent(farmId)}?location_live=true`, { timeoutMs }),
-  getMarkets: (farmId: string, timeoutMs?: number) => request<Markets>(`/api/v1/markets/${encodeURIComponent(farmId)}`, { timeoutMs }),
+  getWeather: (farmId: string, opts?: { timeoutMs?: number; latitude?: number; longitude?: number }) => {
+    const params = new URLSearchParams({ location_live: "true" })
+    if (opts?.latitude !== undefined && opts?.longitude !== undefined) {
+      params.set("latitude", String(opts.latitude))
+      params.set("longitude", String(opts.longitude))
+    }
+    return request<WeatherForecast>(`/api/v1/weather/${encodeURIComponent(farmId)}?${params.toString()}`, { timeoutMs: opts?.timeoutMs })
+  },
+  getMarkets: (farmId: string, timeoutMs?: number) => request<Markets>(`/api/v1/markets/${encodeURIComponent(farmId)}?markets_live=true`, { timeoutMs }),
   optimize: (body: OptimizeRequest, timeoutMs = 45000) => request<OptimizationResult>("/api/v1/optimize", write("POST", body, timeoutMs)),
   simulate: (body: SimulateRequest, timeoutMs = 60000) => request<Simulation>("/api/v1/simulate", write("POST", body, timeoutMs)),
 }

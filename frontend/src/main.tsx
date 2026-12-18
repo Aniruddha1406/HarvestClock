@@ -17,7 +17,7 @@ import {
 } from "./services/api"
 import { Landing } from "./pages/Landing"
 import { Onboarding } from "./pages/Onboarding"
-import { Dashboard, type Intelligence } from "./pages/Dashboard"
+import { Dashboard, WEATHER_PLACES, type Intelligence } from "./pages/Dashboard"
 import { FarmPage } from "./pages/FarmPage"
 import { MarketsPage, type FeedState } from "./pages/MarketsPage"
 import { SimulatorPage } from "./pages/SimulatorPage"
@@ -32,6 +32,7 @@ import "./index.css"
 
 const MODE_KEY = "harvestclock.mode.v1"
 const FARM_KEY = "harvestclock.selectedBackendFarm"
+const WEATHER_PLACE_KEY = "harvestclock.weatherPlace.v1"
 
 function emptyFeed<T>(): FeedState<T> {
   return { data: null, loading: false, error: null, unavailable: false, lastUpdated: null }
@@ -64,6 +65,12 @@ export function App() {
   const [marketsFeed, setMarketsFeed] = useState<FeedState<Markets>>(emptyFeed)
   const [planFeed, setPlanFeed] = useState<FeedState<OptimizationResult>>(emptyFeed)
   const [confirmedCrisisEvents, setConfirmedCrisisEvents] = useState<ReplanRequest["event"][]>([])
+  const [weatherPlaceId, setWeatherPlaceId] = useState(() => localStorage.getItem(WEATHER_PLACE_KEY) ?? "farm")
+
+  const weatherCoordsFor = useCallback((placeId: string) => {
+    const place = WEATHER_PLACES.find(p => p.id === placeId)
+    return place ? { latitude: place.latitude, longitude: place.longitude } : undefined
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -81,12 +88,12 @@ export function App() {
     return () => { active = false }
   }, [])
 
-  const loadLiveFeeds = useCallback(async (farmId: string) => {
+  const loadLiveFeeds = useCallback(async (farmId: string, placeId = weatherPlaceId) => {
     setWeatherFeed(prev => ({ ...prev, loading: true, error: null, unavailable: false }))
     setMarketsFeed(prev => ({ ...prev, loading: true, error: null, unavailable: false }))
 
     const [weatherRes, marketsRes] = await Promise.allSettled([
-      liveApi.getWeather(farmId),
+      liveApi.getWeather(farmId, weatherCoordsFor(placeId)),
       liveApi.getMarkets(farmId),
     ])
 
@@ -127,7 +134,7 @@ export function App() {
         lastUpdated: null,
       })
     }
-  }, [])
+  }, [weatherCoordsFor, weatherPlaceId])
 
   useEffect(() => {
     let active = true
@@ -142,7 +149,7 @@ export function App() {
           setData(d)
           setWeatherFeed({ ...emptyFeed<WeatherForecast>(), loading: Boolean(s?.pristine) })
           if (s?.pristine) {
-            void liveApi.getWeather(s.farm.id).then(weather => {
+            void liveApi.getWeather(s.farm.id, weatherCoordsFor(weatherPlaceId)).then(weather => {
               if (active) setWeatherFeed({ data: weather, loading: false, error: null, unavailable: false, lastUpdated: nowTimeLabel() })
             }).catch(cause => {
               if (active) setWeatherFeed({ ...emptyFeed<WeatherForecast>(), error: cause instanceof Error ? cause.message : "Weather unavailable.", unavailable: true })
@@ -220,17 +227,21 @@ export function App() {
         farm = { ...current, resources }
       } else {
         const removed = current.crops.find(crop => !next.crops.some(item => item.id === crop.id))
-        const changed = next.crops.find(crop =>
+        const changedList = next.crops.filter(crop =>
           JSON.stringify(crop) !== JSON.stringify(current.crops.find(item => item.id === crop.id)))
         if (removed) {
           farm = await liveApi.deleteCrop(current.id, removed.id)
-        } else if (changed) {
-          const exists = current.crops.some(item => item.id === changed.id)
-          const body = cropInput(changed, current.source)
-          const crop = exists
-            ? await liveApi.replaceCrop(current.id, changed.id, body)
-            : await liveApi.addCrop(current.id, body)
-          farm = { ...current, crops: exists ? current.crops.map(item => item.id === crop.id ? crop : item) : [...current.crops, crop] }
+        } else if (changedList.length) {
+          let updatedCrops = [...current.crops]
+          for (const changed of changedList) {
+            const exists = updatedCrops.some(item => item.id === changed.id)
+            const body = cropInput(changed, current.source)
+            const crop = exists
+              ? await liveApi.replaceCrop(current.id, changed.id, body)
+              : await liveApi.addCrop(current.id, body)
+            updatedCrops = exists ? updatedCrops.map(item => item.id === crop.id ? crop : item) : [...updatedCrops, crop]
+          }
+          farm = { ...current, crops: updatedCrops }
         } else {
           return
         }
@@ -298,7 +309,12 @@ export function App() {
     try {
       const throughDate = new Date(today + "T00:00:00+05:30")
       throughDate.setDate(throughDate.getDate() + 7)
-      const through = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(throughDate)
+      const maxWindowEnd = snapshot.farm.crops.reduce((latest, c) => (c.window_end > latest ? c.window_end : latest), today)
+      const maxHorizonDate = new Date(today + "T00:00:00+05:30")
+      maxHorizonDate.setDate(maxHorizonDate.getDate() + 14)
+      const minThrough = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(throughDate)
+      const maxThrough = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(maxHorizonDate)
+      const through = maxWindowEnd > minThrough ? (maxWindowEnd < maxThrough ? maxWindowEnd : maxThrough) : minThrough
       const result = await liveApi.optimize({
         farm_id: snapshot.farm.id,
         as_of: today,
@@ -364,9 +380,20 @@ export function App() {
         mode={mode}
         weatherFeed={weatherFeed}
         planFeed={planStale ? { ...planFeed, data: null } : planFeed}
+        weatherPlaceId={weatherPlaceId}
+        onSelectWeatherPlace={placeId => {
+          localStorage.setItem(WEATHER_PLACE_KEY, placeId)
+          setWeatherPlaceId(placeId)
+          setWeatherFeed(prev => ({ ...prev, loading: true, error: null }))
+          void liveApi.getWeather(snapshot.farm.id, weatherCoordsFor(placeId)).then(weather => {
+            setWeatherFeed({ data: weather, loading: false, error: null, unavailable: false, lastUpdated: nowTimeLabel() })
+          }).catch(cause => {
+            setWeatherFeed({ ...emptyFeed<WeatherForecast>(), error: cause instanceof Error ? cause.message : "Weather unavailable.", unavailable: true })
+          })
+        }}
         onRefreshWeather={() => {
           setWeatherFeed(prev => ({ ...prev, loading: true }))
-          void liveApi.getWeather(snapshot.farm.id).then(weather => {
+          void liveApi.getWeather(snapshot.farm.id, weatherCoordsFor(weatherPlaceId)).then(weather => {
             setWeatherFeed({ data: weather, loading: false, error: null, unavailable: false, lastUpdated: nowTimeLabel() })
           }).catch(cause => {
             setWeatherFeed({ ...emptyFeed<WeatherForecast>(), error: cause instanceof Error ? cause.message : "Weather unavailable.", unavailable: true })
@@ -403,7 +430,7 @@ export function App() {
         onSelectPlan={mode === "live" ? selectPlan : undefined}/>}/>
       <Route path="crisis" element={snapshot && <CrisisPage
         key={snapshot.farm.id} farm={snapshot.farm} result={planFeed.data} stale={planStale}
-        markets={marketsFeed.data} today={today} connected={mode === "live"}
+        markets={marketsFeed.data} weather={weatherFeed.data ?? data?.weather} today={today} connected={mode === "live"}
         onConnect={() => handleModeChange("live")} onGenerate={() => void handleGeneratePlan()}
         generating={planFeed.loading} planError={planFeed.error} onApproved={handleApproveRevisedPlan}/>}/>
       <Route path="assistant" element={<div className="page-stack"><h1>AI Assistant</h1><Card><Empty title="Grounded answers for your farm"><p>Farm-evidence retrieval and conversational guidance are pending.</p></Empty></Card></div>}/>

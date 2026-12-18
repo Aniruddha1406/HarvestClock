@@ -84,21 +84,32 @@ def get_weather(
     farm_id: dto.Id,
     response: Response,
     location_live: bool = False,
+    latitude: float | None = None,
+    longitude: float | None = None,
     repo: FarmRepository = Depends(get_repository),
 ) -> dto.WeatherForecast:
     intelligence = current_intelligence()
     if intelligence is None:
         raise HTTPException(501, "Contract only")
 
+    if (latitude is None) != (longitude is None):
+        raise HTTPException(422, "Both latitude and longitude must be provided together.")
+    if latitude is not None and not (-90 <= latitude <= 90):
+        raise HTTPException(422, "Latitude must be between -90 and 90.")
+    if longitude is not None and not (-180 <= longitude <= 180):
+        raise HTTPException(422, "Longitude must be between -180 and 180.")
+
     farm = _call(lambda: repo.get_farm(farm_id))
+    target_lat = farm.latitude if latitude is None else latitude
+    target_lon = farm.longitude if longitude is None else longitude
     try:
         if isinstance(intelligence, IntegratedIntelligence):
-            if location_live:
+            if location_live or (latitude is not None and longitude is not None):
                 from ..intelligence.state import now_ist
                 from .runtime import get_weather_service
 
                 report = get_weather_service().get_weather(
-                    farm_id=farm.id, latitude=farm.latitude, longitude=farm.longitude,
+                    farm_id=farm.id, latitude=target_lat, longitude=target_lon,
                     as_of=now_ist().date(), timezone_name=farm.timezone,
                     use_live=True, allow_fallback=False,
                 )
@@ -124,10 +135,21 @@ def get_weather(
 def get_markets(
     farm_id: dto.Id,
     response: Response,
+    markets_live: bool = False,
     repo: FarmRepository = Depends(get_repository),
 ) -> dto.Markets:
     farm = _call(lambda: repo.get_farm(farm_id))
-    if farm.source == "demo":
+    intelligence = current_intelligence()
+    use_live = False
+    if farm.source != "demo":
+        use_live = True
+    elif markets_live and isinstance(intelligence, IntegratedIntelligence):
+        from .runtime import get_market_provider
+
+        api_key = get_market_provider().config.api_key
+        use_live = bool(api_key and api_key.strip())
+
+    if not use_live:
         markets = _call(lambda: repo.get_markets(farm_id))
         response.headers["X-HarvestClock-Source"] = "demo"
         response.headers["X-HarvestClock-Provider"] = "fixture"
@@ -136,11 +158,10 @@ def get_markets(
         response.headers["X-HarvestClock-Observation-Date"] = markets.as_of.isoformat()
         return markets
 
-    intelligence = current_intelligence()
     if not isinstance(intelligence, IntegratedIntelligence):
         raise HTTPException(501, "Contract only")
     try:
-        report = intelligence.get_market_report(farm)
+        report = intelligence.get_market_report(farm, force_live=markets_live)
     except MarketDataError as exc:
         raise HTTPException(503, f"Live market data unavailable: {exc}") from exc
 

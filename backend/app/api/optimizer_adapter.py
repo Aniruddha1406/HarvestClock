@@ -95,6 +95,7 @@ class OptimizerService:
 
         daily_resource_limits: dict[date, dict[str, int]] = {}
         harvest_limits: dict[tuple[str, date], int] = {}
+        tariff = Tariff()
         if event.kind == "worker_shortage":
             daily_resource_limits[event.day] = {
                 "workers": farm.resources.workers * (100 - pct) // 100
@@ -113,16 +114,20 @@ class OptimizerService:
             unknown_crop_ids = crop_ids - {crop.id for crop in farm.crops}
             if unknown_crop_ids:
                 raise HTTPException(422, f"Crisis event references unknown crops: {', '.join(sorted(unknown_crop_ids))}.")
-            harvest_limits.update({
-                (crop_id, event.day): next(crop.quantity_kg for crop in farm.crops if crop.id == crop_id)
-                * (100 - pct) // 100
-                for crop_id in crop_ids
-            })
+            crops_by_id = {crop.id: crop for crop in farm.crops}
+            weather_loss = {}
+            for crop_id in crop_ids:
+                crop = crops_by_id[crop_id]
+                daily_cap = min(crop.quantity_kg, farm.resources.workers * crop.kg_per_worker_day)
+                harvest_limits[(crop_id, event.day)] = daily_cap * (100 - pct) // 100
+                weather_loss[(crop_id, event.day)] = pct
+            tariff = Tariff(weather_yield_loss_pct=weather_loss)
 
         result = solve(
             farm,
             markets,
             request,
+            tariff=tariff,
             daily_resource_limits=daily_resource_limits,
             harvest_limits=harvest_limits,
         )
