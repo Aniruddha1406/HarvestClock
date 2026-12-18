@@ -357,6 +357,14 @@ paths:
     post:
       summary: Optimize
       operationId: optimize
+      parameters:
+      - name: markets_live
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Markets Live
       requestBody:
         content:
           application/json:
@@ -386,6 +394,14 @@ paths:
     post:
       summary: Simulate
       operationId: simulate
+      parameters:
+      - name: markets_live
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Markets Live
       requestBody:
         content:
           application/json:
@@ -415,6 +431,14 @@ paths:
     post:
       summary: Replan
       operationId: replan
+      parameters:
+      - name: markets_live
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Markets Live
       requestBody:
         content:
           application/json:

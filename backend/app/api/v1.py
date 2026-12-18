@@ -181,14 +181,23 @@ def _resolve_markets_for_planning(
     farm: dto.Farm,
     as_of,
     repo: FarmRepository,
+    *,
+    markets_live: bool = False,
 ):
-    if farm.source == "demo":
+    intelligence = current_intelligence()
+    use_live = farm.source != "demo"
+    if not use_live and markets_live and isinstance(intelligence, IntegratedIntelligence):
+        from .runtime import get_market_provider
+
+        api_key = get_market_provider().config.api_key
+        use_live = bool(api_key and api_key.strip())
+
+    if not use_live:
         return repo.get_markets(farm.id), None
 
-    intelligence = current_intelligence()
     if isinstance(intelligence, IntegratedIntelligence):
         try:
-            report = intelligence.get_market_report(farm, as_of=as_of)
+            report = intelligence.get_market_report(farm, as_of=as_of, force_live=markets_live)
             return report.markets, report
         except MarketDataError as exc:
             raise HTTPException(422, f"Missing required live market data: {exc}") from exc
@@ -196,14 +205,18 @@ def _resolve_markets_for_planning(
 
 
 @pending.post("/optimize", operation_id="optimize")
-def optimize(body: dto.OptimizeRequest, repo: FarmRepository = Depends(get_repository)) -> dto.OptimizationResult:
+def optimize(
+    body: dto.OptimizeRequest,
+    markets_live: bool = False,
+    repo: FarmRepository = Depends(get_repository),
+) -> dto.OptimizationResult:
     optimizer = current_optimizer()
     if optimizer is None:
         raise HTTPException(501, "Contract only")
 
     def run() -> dto.OptimizationResult:
         farm = repo.get_farm(body.farm_id)
-        markets, market_report = _resolve_markets_for_planning(farm, body.as_of, repo)
+        markets, market_report = _resolve_markets_for_planning(farm, body.as_of, repo, markets_live=markets_live)
         if isinstance(optimizer, IntegratedOptimizer):
             result = optimizer.optimize(body, farm, markets, market_report=market_report)
         else:
@@ -215,14 +228,18 @@ def optimize(body: dto.OptimizeRequest, repo: FarmRepository = Depends(get_repos
 
 
 @pending.post("/simulate", operation_id="simulate")
-def simulate(body: dto.SimulateRequest, repo: FarmRepository = Depends(get_repository)) -> dto.Simulation:
+def simulate(
+    body: dto.SimulateRequest,
+    markets_live: bool = False,
+    repo: FarmRepository = Depends(get_repository),
+) -> dto.Simulation:
     optimizer = current_optimizer()
     if optimizer is None:
         raise HTTPException(501, "Contract only")
 
     def run() -> dto.Simulation:
         farm = repo.get_farm(body.farm_id)
-        markets, market_report = _resolve_markets_for_planning(farm, body.as_of, repo)
+        markets, market_report = _resolve_markets_for_planning(farm, body.as_of, repo, markets_live=markets_live)
         if isinstance(optimizer, IntegratedOptimizer):
             result = optimizer.simulate(body, farm, markets, market_report=market_report)
         else:
@@ -233,7 +250,11 @@ def simulate(body: dto.SimulateRequest, repo: FarmRepository = Depends(get_repos
 
 
 @pending.post("/crisis/replan", operation_id="replan")
-def replan(body: dto.ReplanRequest, repo: FarmRepository = Depends(get_repository)) -> dto.OptimizationResult:
+def replan(
+    body: dto.ReplanRequest,
+    markets_live: bool = False,
+    repo: FarmRepository = Depends(get_repository),
+) -> dto.OptimizationResult:
     optimizer = current_optimizer()
     if optimizer is None:
         raise HTTPException(501, "Contract only")
@@ -243,7 +264,7 @@ def replan(body: dto.ReplanRequest, repo: FarmRepository = Depends(get_repositor
         if current.farm_id != body.farm_id:
             raise Conflict("Plan belongs to another farm")
         farm = repo.get_farm(body.farm_id)
-        markets, _ = _resolve_markets_for_planning(farm, body.as_of, repo)
+        markets, _ = _resolve_markets_for_planning(farm, body.as_of, repo, markets_live=markets_live)
         result = optimizer.replan(body, farm, markets, current)
         if result.plan.id == current.id:
             raise Conflict("Replan must create a new plan id")

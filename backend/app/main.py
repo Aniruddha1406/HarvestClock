@@ -34,10 +34,12 @@ async def lifespan(_app: FastAPI):
 
 
 def _match_frozen_literals(node: object) -> None:
-    """Pydantic 2.12 adds type beside const. The frozen OpenAPI snapshot does not."""
+    """Normalize Literal schemas across Pydantic 2.7 (CI) and 2.12+ (local)."""
     if isinstance(node, dict):
         if "const" in node:
             node.pop("type", None)
+            if node.get("enum") == [node["const"]]:
+                node.pop("enum", None)
         for value in node.values():
             _match_frozen_literals(value)
     elif isinstance(node, list):
