@@ -5,7 +5,7 @@ from datetime import date
 from pydantic import Field
 
 from ..models.v1 import (AIExplanation, Amount, DTO, Farm, Markets, OptimizeRequest,
-                         Returns, SimulateRequest, Simulation, Source)
+                         FeasibleStrategy, InfeasibleStrategy, SimulateRequest, Simulation, Source)
 from .profit import Tariff
 from .scheduler import SolverResult, solve
 
@@ -37,17 +37,22 @@ class Comparison(Mapping[str, SolverResult]):
         return len(self.strategies)
 
     def to_v1(self) -> Simulation:
-        """v1 requires three numeric Returns. Never encode a missing plan as zero."""
-        missing = [f"{name}: {result.status} ({', '.join(result.conflicts) or 'no incumbent'})"
-                   for name, result in self.items() if result.amounts_paise is None]
-        if missing:
-            raise ValueError("v1 requires three available plans: " + "; ".join(missing))
+        """Serialize each strategy independently, preserving actual solver failures."""
         returns = {}
         reasons = []
         for name, result in self.items():
             amounts = result.amounts_paise
-            returns[name] = Returns(revenue_paise=amounts["revenue"], cost_paise=amounts["cost"],
-                                    net_paise=amounts["net"])
+            if result.status == "infeasible":
+                reason = "; ".join(result.conflicts) or "No plan satisfies the farm and market constraints."
+                returns[name] = InfeasibleStrategy(status="infeasible", reason=reason[:2000])
+                reasons.append(f"{name}: {reason}"[:2000])
+                continue
+            if result.status == "unknown":
+                raise TimeoutError(f"No solver result for {name}. Try a shorter planning horizon.")
+            if amounts is None:
+                raise RuntimeError(f"Unexpected simulation solver status for {name}: {result.status}")
+            returns[name] = FeasibleStrategy(status="feasible", revenue_paise=amounts["revenue"],
+                                             cost_paise=amounts["cost"], net_paise=amounts["net"])
             reasons.append(f"{name}: {result.status} whole-farm plan, estimated net {amounts['net']} paise.")
         return Simulation(request=self.request, source=self.source, **returns,
                           explanation=AIExplanation(generator="rules", summary="Estimated whole-farm returns on a common planning horizon.",
@@ -131,8 +136,11 @@ def simulate(farm: Farm, markets: Markets, request: SimulateRequest, *,
         for _ in range(nights):
             storage_kg_nights += usable
             usable = usable * (100 - spoilage) // 100
-        demand = sum(q.demand_kg for q in market.quotes if q.crop_id == crop.id and q.day == sell)
-        if not usable or demand < usable:
+        sale_quotes = [q for q in market.quotes if q.crop_id == crop.id and q.day == sell]
+        demand = sum(q.demand_kg for q in sale_quotes)
+        if not sale_quotes:
+            reasons.append(f"No market quote for the selected crop on {sell}.")
+        elif not usable or demand < usable:
             reasons.append(f"Sale on {sell} requires a positive saleable lot and sufficient demand ({usable} kg saleable, {demand} kg demand).")
         payload = policy.payload_kg or max(1, resource.truck_kg_per_day)
         trips = (usable + payload - 1) // payload

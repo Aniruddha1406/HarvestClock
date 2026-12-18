@@ -1,11 +1,11 @@
 import type { components } from "../../types/api"
+import { API_BASE_URL } from "../../services/api"
 
 export type Simulation = components["schemas"]["Simulation"]
 export type SimulationRequest = components["schemas"]["SimulateRequest"]
 
 export async function runSimulation(request: SimulationRequest, signal: AbortSignal): Promise<Simulation> {
-  const base = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1").replace(/\/$/, "")
-  const response = await fetch(base + "/simulate", {
+  const response = await fetch(API_BASE_URL + "/api/v1/simulate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
@@ -21,7 +21,10 @@ export async function runSimulation(request: SimulationRequest, signal: AbortSig
   const result: Simulation = await response.json()
   for (const key of ["harvest_now", "wait", "store"] as const) {
     const item = result[key]
-    if (!item || ![item.revenue_paise, item.cost_paise, item.net_paise].every(Number.isSafeInteger)) {
+    const valid = item?.status === "feasible"
+      ? [item.revenue_paise, item.cost_paise, item.net_paise].every(Number.isSafeInteger)
+      : item?.status === "infeasible" && Boolean(item.reason)
+    if (!valid) {
       throw new Error("The backend returned an incomplete comparison.")
     }
   }

@@ -42,6 +42,7 @@ def build(
     require_full_harvest: bool,
     daily_resource_limits: dict[date, dict[str, int]] | None = None,
     harvest_limits: dict[tuple[str, date], int] | None = None,
+    opening_batches: dict[tuple[str, date], int] | None = None,
 ):
     if farm.id != request.farm_id or markets.farm_id != farm.id:
         raise ValueError("Farm, markets and request must refer to the same farm")
@@ -61,6 +62,10 @@ def build(
         raise ValueError("Daily resource limits must refer to a planning day")
     if any(cid not in crops or day not in days for cid, day in harvest_limits):
         raise ValueError("Harvest limits must refer to a farm crop and planning day")
+    opening_batches = opening_batches or {}
+    if any(cid not in crops or birth >= days[0] or type(kg) is not int or kg <= 0
+           for (cid, birth), kg in opening_batches.items()):
+        raise ValueError("Invalid opening inventory")
     model = cp_model.CpModel()
     v = Decisions()
     quotes = {}
@@ -92,7 +97,9 @@ def build(
             v.harvest[key] = harvested
             v.workers[key] = capacity_units(model, harvested, crop.kg_per_worker_day,
                                            workers_capacity, f"workers_{cid}_{day}")
-            closing = model.new_int_var(0, min(storage_capacity, crop.quantity_kg),
+            opening_dates = [birth for c, birth in opening_batches if c == cid]
+            stock_bound = crop.quantity_kg + sum(opening_batches[cid, b] for b in opening_dates)
+            closing = model.new_int_var(0, min(storage_capacity, stock_bound),
                                         f"inventory_{cid}_{day}")
             v.stored[key] = closing
             deliveries = []
@@ -100,26 +107,30 @@ def build(
                 sale_key = cid, market.id, day
                 quote = quotes.get(sale_key)
                 if quote is not None and quote.demand_kg:
-                    sold = model.new_int_var(0, min(quote.demand_kg, crop.quantity_kg,
+                    sold = model.new_int_var(0, min(quote.demand_kg, stock_bound,
                                                     truck_capacity), f"sold_{sale_key}")
                     deliveries.append(sold)
                     v.sold[sale_key] = sold
             batch_sales, batch_stocks = [], []
-            for birth in days[:i + 1]:
-                if not crop.window_start <= birth <= crop.window_end:
+            for birth in opening_dates + days[:i + 1]:
+                if birth not in opening_dates and not crop.window_start <= birth <= crop.window_end:
                     continue
                 age = (day - birth).days
-                life = tariff.shelf_life_days.get(cid, len(days))
+                life = tariff.shelf_life_days.get(cid, len(days) + (days[0] - min(opening_dates or [days[0]])).days)
                 if age >= life or (age and cid in tariff.storage_incompatible):
+                    if i == 0 and birth in opening_dates:
+                        model.add(False)  # Opening stock cannot be disposed of silently.
                     continue
-                prior = v.batches[cid, birth, days[i - 1]][1] if age else harvested
-                loss = (tariff.overnight_spoilage_pct.get(cid, 0) if age else
-                        tariff.weather_yield_loss_pct.get(key, 0))
-                available = surviving(model, prior, loss, crop.quantity_kg, f"usable_{cid}_{birth}_{day}")
+                prior = v.batches[cid, birth, days[i - 1]][1] if age and i else harvested
+                if birth in opening_dates and i == 0:
+                    prior = opening_batches[cid, birth]
+                loss = (tariff.overnight_spoilage_pct.get(cid, 0) if age and (i or birth not in opening_dates) else
+                        (0 if birth in opening_dates else tariff.weather_yield_loss_pct.get(key, 0)))
+                available = surviving(model, prior, loss, stock_bound, f"usable_{cid}_{birth}_{day}")
                 can_store = day < days[-1] and age + 1 < life and cid not in tariff.storage_incompatible
-                stock = model.new_int_var(0, min(storage_capacity, crop.quantity_kg)
+                stock = model.new_int_var(0, min(storage_capacity, stock_bound)
                                           if can_store else 0, f"stock_{cid}_{birth}_{day}")
-                sold = model.new_int_var(0, crop.quantity_kg, f"dispatch_{cid}_{birth}_{day}")
+                sold = model.new_int_var(0, stock_bound, f"dispatch_{cid}_{birth}_{day}")
                 model.add(stock + sold == available)
                 v.batches[cid, birth, day] = sold, stock
                 batch_sales.append(sold)

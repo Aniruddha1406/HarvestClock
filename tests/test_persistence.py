@@ -18,6 +18,12 @@ ROOT = Path(__file__).resolve().parents[1] / "contracts" / "fixtures"
 CLIENT = TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def start_app():
+    with CLIENT:
+        yield
+
+
 def fixture(name, part="response"):
     return json.loads((ROOT / f"{name}.{part}.json").read_text(encoding="utf-8"))
 

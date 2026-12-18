@@ -65,7 +65,8 @@ class SqliteStore:
         )
 
     def close(self) -> None:
-        self._conn.close()
+        with self._lock:
+            self._conn.close()
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
@@ -95,69 +96,75 @@ class SqliteStore:
         *,
         overwrite: bool,
     ) -> None:
-        values = (kind, farm_id, entity_id, position, payload)
-        try:
-            if overwrite:
-                self._conn.execute(
-                    """
-                    INSERT INTO records (kind, farm_id, entity_id, position, payload)
-                    VALUES (?, ?, ?, ?, ?)
-                    ON CONFLICT(kind, farm_id, entity_id) DO UPDATE SET
-                        position=excluded.position,
-                        payload=excluded.payload
-                    """,
-                    values,
-                )
-            else:
-                self._conn.execute(
-                    """
-                    INSERT INTO records (kind, farm_id, entity_id, position, payload)
-                    VALUES (?, ?, ?, ?, ?)
-                    """,
-                    values,
-                )
-        except sqlite3.IntegrityError as exc:
-            raise Conflict(f"{kind} {entity_id} already exists") from exc
+        with self._lock:
+            values = (kind, farm_id, entity_id, position, payload)
+            try:
+                if overwrite:
+                    self._conn.execute(
+                        """
+                        INSERT INTO records (kind, farm_id, entity_id, position, payload)
+                        VALUES (?, ?, ?, ?, ?)
+                        ON CONFLICT(kind, farm_id, entity_id) DO UPDATE SET
+                            position=excluded.position,
+                            payload=excluded.payload
+                        """,
+                        values,
+                    )
+                else:
+                    self._conn.execute(
+                        """
+                        INSERT INTO records (kind, farm_id, entity_id, position, payload)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        values,
+                    )
+            except sqlite3.IntegrityError as exc:
+                raise Conflict(f"{kind} {entity_id} already exists") from exc
 
     def get(self, kind: str, farm_id: str, entity_id: str) -> str | None:
-        row = self._conn.execute(
-            """
-            SELECT payload FROM records
-            WHERE kind=? AND farm_id=? AND entity_id=?
-            """,
-            (kind, farm_id, entity_id),
-        ).fetchone()
-        return None if row is None else str(row["payload"])
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT payload FROM records
+                WHERE kind=? AND farm_id=? AND entity_id=?
+                """,
+                (kind, farm_id, entity_id),
+            ).fetchone()
+            return None if row is None else str(row["payload"])
 
     def list(self, kind: str, farm_id: str) -> list[tuple[int, str, str]]:
-        rows = self._conn.execute(
-            """
-            SELECT position, entity_id, payload FROM records
-            WHERE kind=? AND farm_id=?
-            ORDER BY position, entity_id
-            """,
-            (kind, farm_id),
-        ).fetchall()
-        return [(int(row["position"]), str(row["entity_id"]), str(row["payload"])) for row in rows]
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT position, entity_id, payload FROM records
+                WHERE kind=? AND farm_id=?
+                ORDER BY position, entity_id
+                """,
+                (kind, farm_id),
+            ).fetchall()
+            return [(int(row["position"]), str(row["entity_id"]), str(row["payload"])) for row in rows]
 
     def delete(self, kind: str, farm_id: str, entity_id: str) -> bool:
-        cursor = self._conn.execute(
-            "DELETE FROM records WHERE kind=? AND farm_id=? AND entity_id=?",
-            (kind, farm_id, entity_id),
-        )
-        return cursor.rowcount > 0
+        with self._lock:
+            cursor = self._conn.execute(
+                "DELETE FROM records WHERE kind=? AND farm_id=? AND entity_id=?",
+                (kind, farm_id, entity_id),
+            )
+            return cursor.rowcount > 0
 
     def delete_farm(self, farm_id: str) -> None:
-        self._conn.execute("DELETE FROM records WHERE farm_id=?", (farm_id,))
+        with self._lock:
+            self._conn.execute("DELETE FROM records WHERE farm_id=?", (farm_id,))
 
     def find(self, kind: str, entity_id: str) -> tuple[str, str] | None:
-        row = self._conn.execute(
-            "SELECT farm_id, payload FROM records WHERE kind=? AND entity_id=?",
-            (kind, entity_id),
-        ).fetchone()
-        if row is None:
-            return None
-        return str(row["farm_id"]), str(row["payload"])
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT farm_id, payload FROM records WHERE kind=? AND entity_id=?",
+                (kind, entity_id),
+            ).fetchone()
+            if row is None:
+                return None
+            return str(row["farm_id"]), str(row["payload"])
 
 
 class KeyValue(Protocol):

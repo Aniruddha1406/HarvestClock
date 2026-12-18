@@ -51,8 +51,7 @@ export function Dashboard({
       : snapshot.pristine && data?.plan.farm_id === farm.id
         ? data.plan
         : null
-  const weather =
-    mode === "live" ? weatherFeed.data : snapshot.pristine ? data?.weather ?? null : null
+  const weather = weatherFeed.data
   const weatherStale = Boolean(weather && weather.as_of < today)
 
   const approaching = farm.crops
@@ -67,7 +66,7 @@ export function Dashboard({
     <div className="actions">
       <Button asChild variant="outline"><Link to="/app/simulator">Compare harvest strategies <ArrowUpRight size={16}/></Link></Button>
       {mode === "live" && <Button onClick={onGeneratePlan} disabled={planFeed.loading || !farm.crops.length}>
-        {planFeed.loading ? "Generating plan…" : "Generate live plan"}
+        {planFeed.loading ? "Generating plan…" : "Generate harvest plan"}
       </Button>}
       {mode === "live" && plan && plan.status === "draft" && onApprovePlan && (
         <Button variant="outline" onClick={() => onApprovePlan(plan.id)} disabled={planFeed.loading}>
@@ -78,8 +77,8 @@ export function Dashboard({
     </div>
     {weatherStale && <div className="notice" role="status"><AlertTriangle size={15}/> Weather is from {dateLabel(weather!.as_of)} (stale relative to {today}).</div>}
     <div className="command-overview">
-      <Reveal className="returns-panel"><div className="section-top"><span>THE BIGGER PICTURE</span><Leaf size={22} strokeWidth={1.2}/></div><h2>Estimated net returns</h2><strong className={"returns-number " + (!plan ? "no-plan" : "")}>{plan ? money(plan.totals.net_paise) : "Awaiting plan"}</strong><p>{plan ? (mode === "live" ? "Live backend plan" : "Illustrative plan · not a live estimate") : "A fresh backend plan is needed"}</p><div className="returns-bottom"><div><span>Approaching harvest</span><strong>{approaching.length} <small>crop lots</small></strong></div><div><span>Operating budget</span><strong>{money(farm.resources.operating_budget_paise)}</strong></div><Link to="/app/calendar" aria-label="View harvest plan"><ArrowUpRight size={23}/></Link></div>{plan && <p className="muted">Today: {usedWorkers} workers · {usedTruck.toLocaleString("en-IN")} kg dispatched</p>}</Reveal>
-      <Reveal className="winter-outlook" delay={0.08}><img src="/images/winter.webp" alt="" width="600" height="400" loading="lazy"/><div className="weather-content"><div className="section-top"><span>WINTER WATCH</span><Snowflake size={20}/>{mode === "live" && <Button variant="ghost" aria-label="Refresh weather" onClick={onRefreshWeather} disabled={weatherFeed.loading}><RefreshCw size={15}/></Button>}</div>{weather?.days.length ? <><div className="weather-temperature"><strong>{weather.days[0]?.min_temp_c}°</strong><div><span>Minimum temperature</span><span>{dateLabel(weather.as_of)} · {weather.source}</span></div></div><div className="weather-days">{weather.days.slice(0,3).map(day => <div key={day.day}><span>{dateLabel(day.day)}</span><Snowflake size={16}/><strong>{day.min_temp_c}°</strong><small>Frost {day.frost_risk_pct}%</small><small>Rain {day.rain_mm} mm</small></div>)}</div></> : weatherFeed.error ? <div className="weather-empty"><h3>Weather unavailable</h3><p role="alert">{weatherFeed.error}</p></div> : <div className="weather-empty"><h3>Weather not connected</h3><p>Your location forecast will appear here.</p></div>}</div></Reveal>
+      <Reveal className="returns-panel"><div className="section-top"><span>THE BIGGER PICTURE</span><Leaf size={22} strokeWidth={1.2}/></div><h2>Estimated net returns</h2><strong className={"returns-number " + (!plan ? "no-plan" : "")}>{plan ? money(plan.totals.net_paise) : "Awaiting plan"}</strong><p>{plan ? (plan.source === "live" ? "Live backend plan" : "Illustrative plan · not a live estimate") : "A fresh backend plan is needed"}</p><div className="returns-bottom"><div><span>Approaching harvest</span><strong>{approaching.length} <small>crop lots</small></strong></div><div><span>Operating budget</span><strong>{money(farm.resources.operating_budget_paise)}</strong></div><Link to="/app/calendar" aria-label="View harvest plan"><ArrowUpRight size={23}/></Link></div>{plan && <p className="muted">Today: {usedWorkers} workers · {usedTruck.toLocaleString("en-IN")} kg dispatched</p>}</Reveal>
+      <Reveal className="winter-outlook" delay={0.08}><img src="/images/winter.webp" alt="" width="600" height="400" loading="lazy"/><div className="weather-content"><div className="section-top"><span>WINTER WATCH</span><Snowflake size={20}/>{(mode === "live" || snapshot.pristine) && <Button variant="ghost" aria-label="Refresh weather" onClick={onRefreshWeather} disabled={weatherFeed.loading}><RefreshCw size={15}/></Button>}</div>{weather?.days.length ? <><div className="weather-temperature"><strong>{weather.days[0]?.min_temp_c}°</strong><div><span>Minimum temperature</span><span>{dateLabel(weather.as_of)} · {weather.source === "live" ? "Open-Meteo" : "Demo"} · {farm.district}</span></div></div><div className="weather-days">{weather.days.slice(0,3).map(day => <div key={day.day}><span>{dateLabel(day.day)}</span><Snowflake size={16}/><strong>{day.min_temp_c}°</strong><small>Frost {day.frost_risk_pct}%</small><small>Rain {day.rain_mm} mm</small></div>)}</div></> : weatherFeed.error ? <div className="weather-empty"><h3>Weather unavailable</h3><p role="alert">{weatherFeed.error}</p></div> : <div className="weather-empty"><h3>Weather unavailable</h3><p>Your location forecast will appear here.</p></div>}</div></Reveal>
     </div>
     <FarmTwinSlot farmName={farm.name} crops={farm.crops.length}>
       <FarmDigitalTwin farm={farm} asOf={today} plan={plan} weather={weather}/>

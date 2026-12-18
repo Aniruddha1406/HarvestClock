@@ -273,6 +273,13 @@ paths:
           type: string
           pattern: ^[a-zA-Z0-9_-]{1,64}$
           title: Farm Id
+      - name: location_live
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Location Live
       responses:
         '200':
           description: Successful Response
@@ -876,6 +883,34 @@ components:
       - resources
       - source
       title: FarmInput
+    FeasibleStrategy:
+      properties:
+        revenue_paise:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: 0.0
+          title: Revenue Paise
+        cost_paise:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: 0.0
+          title: Cost Paise
+        net_paise:
+          type: integer
+          maximum: 9007199254740991.0
+          minimum: -9007199254740991.0
+          title: Net Paise
+        status:
+          const: feasible
+          title: Status
+      additionalProperties: false
+      type: object
+      required:
+      - revenue_paise
+      - cost_paise
+      - net_paise
+      - status
+      title: FeasibleStrategy
     HTTPValidationError:
       properties:
         detail:
@@ -938,6 +973,22 @@ components:
       - status
       - version
       title: Health
+    InfeasibleStrategy:
+      properties:
+        status:
+          const: infeasible
+          title: Status
+        reason:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - status
+      - reason
+      title: InfeasibleStrategy
     Market:
       properties:
         id:
@@ -1211,11 +1262,35 @@ components:
         request:
           $ref: '#/components/schemas/SimulateRequest'
         harvest_now:
-          $ref: '#/components/schemas/Returns'
+          oneOf:
+          - $ref: '#/components/schemas/FeasibleStrategy'
+          - $ref: '#/components/schemas/InfeasibleStrategy'
+          title: Harvest Now
+          discriminator:
+            propertyName: status
+            mapping:
+              feasible: '#/components/schemas/FeasibleStrategy'
+              infeasible: '#/components/schemas/InfeasibleStrategy'
         wait:
-          $ref: '#/components/schemas/Returns'
+          oneOf:
+          - $ref: '#/components/schemas/FeasibleStrategy'
+          - $ref: '#/components/schemas/InfeasibleStrategy'
+          title: Wait
+          discriminator:
+            propertyName: status
+            mapping:
+              feasible: '#/components/schemas/FeasibleStrategy'
+              infeasible: '#/components/schemas/InfeasibleStrategy'
         store:
-          $ref: '#/components/schemas/Returns'
+          oneOf:
+          - $ref: '#/components/schemas/FeasibleStrategy'
+          - $ref: '#/components/schemas/InfeasibleStrategy'
+          title: Store
+          discriminator:
+            propertyName: status
+            mapping:
+              feasible: '#/components/schemas/FeasibleStrategy'
+              infeasible: '#/components/schemas/InfeasibleStrategy'
         explanation:
           $ref: '#/components/schemas/AIExplanation'
         source:

@@ -99,17 +99,22 @@ function SimulationForm({ snapshot, today, data }: Props) {
     <div className="simulation-cards">
       {strategies.map(([key, label]) => <Card key={key}><h2>{label}</h2>{result ? <>
         <p className="badge">{result.source === "demo" ? "Demonstration results" : "Backend results"}</p>
-        <dl><dt>Revenue</dt><dd>{currency.format(result[key].revenue_paise / 100)}</dd><dt>Total costs and losses</dt><dd>{currency.format(result[key].cost_paise / 100)}</dd><dt>Estimated net returns</dt><dd className="simulation-net">{currency.format(result[key].net_paise / 100)}</dd></dl>
-        <p className="muted small">Cost breakdown, risk, feasibility and recommendation status are unavailable in this API response.</p>
+        {(() => {
+          const strategy = result[key]
+          return strategy.status === "infeasible"
+            ? <p className="notice"><strong>Infeasible.</strong> {strategy.reason}</p>
+            : <dl><dt>Revenue</dt><dd>{currency.format(strategy.revenue_paise / 100)}</dd><dt>Total costs and losses</dt><dd>{currency.format(strategy.cost_paise / 100)}</dd><dt>Estimated net returns</dt><dd className="simulation-net">{currency.format(strategy.net_paise / 100)}</dd></dl>
+        })()}
+        <p className="muted small">Costs and losses are shown as a combined total.</p>
         <Button variant={selected === key ? "default" : "outline"} aria-pressed={selected === key} onClick={() => setSelected(key)}>Inspect {label}</Button>
       </> : <p className="muted">{busy ? "Calculating…" : "Run a simulation to see this strategy."}</p>}</Card>)}
     </div>
     {result && <>
-      <Card title="Estimated net returns">
+      {strategies.some(([key]) => result[key].status === "feasible") && <Card title="Estimated net returns">
         <div className="simulation-chart" role="img" aria-label="Estimated net returns comparison. Exact amounts appear in the strategy cards.">
-          <ResponsiveContainer width="100%" height="100%"><BarChart data={strategies.map(([key, name]) => ({ name, net: result[key].net_paise }))}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="name" tick={{ fontSize: 11 }}/><YAxis width={80} tickFormatter={value => money(Number(value))} tick={{ fontSize: 10 }}/><Tooltip formatter={value => currency.format(Number(value) / 100)}/><Bar dataKey="net" name="Estimated net" fill="#397358" radius={[5, 5, 0, 0]} isAnimationActive={false}/></BarChart></ResponsiveContainer>
+          <ResponsiveContainer width="100%" height="100%"><BarChart data={strategies.flatMap(([key, name]) => { const option = result[key]; return option.status === "feasible" ? [{ name, net: option.net_paise }] : [] })}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="name" tick={{ fontSize: 11 }}/><YAxis width={80} tickFormatter={value => money(Number(value))} tick={{ fontSize: 10 }}/><Tooltip formatter={value => currency.format(Number(value) / 100)}/><Bar dataKey="net" name="Estimated net" fill="#397358" radius={[5, 5, 0, 0]} isAnimationActive={false}/></BarChart></ResponsiveContainer>
         </div>
-      </Card>
+      </Card>}
       <Card title={strategies.find(([key]) => key === selected)?.[1] + " · farm impact"}>
         <p>Crop {crop?.name} · Comparison date {result.request.compare_day}</p>
         <p className="notice">Other crop schedule changes and daily worker, vehicle and storage allocations are unavailable in the current response.</p>

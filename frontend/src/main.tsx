@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom"
+import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate, useSearchParams } from "react-router-dom"
 import {
   api,
   ApiError,
+  cropInput,
   liveApi,
   type DataMode,
   type Farm,
@@ -20,6 +21,7 @@ import { FarmPage } from "./pages/FarmPage"
 import { MarketsPage, type FeedState } from "./pages/MarketsPage"
 import { SimulatorPage } from "./pages/SimulatorPage"
 import { Workspace } from "./pages/Workspace"
+import { CrisisPage } from "./features/crisis/CrisisPage"
 import { Simulator } from "./features/simulation/Simulator"
 import { Card, Empty } from "./components/shared"
 import { CalendarView } from "./features/calendar"
@@ -27,7 +29,7 @@ import { Button } from "./components/ui/button"
 import "./index.css"
 
 const MODE_KEY = "harvestclock.mode.v1"
-const LIVE_FARM_KEY = "harvestclock.liveFarmId.v1"
+const FARM_KEY = "harvestclock.selectedBackendFarm"
 
 function emptyFeed<T>(): FeedState<T> {
   return { data: null, loading: false, error: null, unavailable: false, lastUpdated: null }
@@ -39,22 +41,42 @@ function nowTimeLabel() {
 
 export function App() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const liveOnboarding = params.get("mode") === "live"
   const [mode, setMode] = useState<DataMode>(() =>
     localStorage.getItem(MODE_KEY) === "live" ? "live" : "demo"
   )
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const [data, setData] = useState<Intelligence | null>(null)
   const [preview, setPreview] = useState<Farm | null>(null)
+  const [previewData, setPreviewData] = useState<Intelligence | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
-  const [liveFarmId, setLiveFarmId] = useState<string>(
-    () => localStorage.getItem(LIVE_FARM_KEY) || "wb-01"
-  )
+  const [liveFarmId, setLiveFarmId] = useState(() => localStorage.getItem(FARM_KEY) ?? "wb-01")
+  const [planStale, setPlanStale] = useState(false)
+  const farmRevision = useRef(0)
+  const pendingOnboarding = useRef<{ localId: string; backendId: string } | null>(null)
   const [weatherFeed, setWeatherFeed] = useState<FeedState<WeatherForecast>>(emptyFeed)
   const [marketsFeed, setMarketsFeed] = useState<FeedState<Markets>>(emptyFeed)
   const [planFeed, setPlanFeed] = useState<FeedState<OptimizationResult>>(emptyFeed)
+
+  useEffect(() => {
+    let active = true
+    void Promise.all([api.preview(), api.intelligence()]).then(([farm, intelligence]) => {
+      if (active) {
+        setPreview(farm)
+        setPreviewData(intelligence)
+      }
+    }).catch(() => {
+      if (active) {
+        setPreview(null)
+        setPreviewData(null)
+      }
+    })
+    return () => { active = false }
+  }, [])
 
   const loadLiveFeeds = useCallback(async (farmId: string) => {
     setWeatherFeed(prev => ({ ...prev, loading: true, error: null, unavailable: false }))
@@ -110,19 +132,19 @@ export function App() {
     setError("")
 
     if (mode === "demo") {
-      Promise.all([api.load(), api.intelligence(), api.preview()])
-        .then(([s, d, p]) => {
+      Promise.all([api.load(), api.intelligence()])
+        .then(([s, d]) => {
           if (!active) return
           setSnapshot(s)
           setData(d)
-          setPreview(p)
-          setWeatherFeed({
-            data: s?.pristine ? d.weather : null,
-            loading: false,
-            error: null,
-            unavailable: false,
-            lastUpdated: s?.pristine ? "Demo fixture" : null,
-          })
+          setWeatherFeed({ ...emptyFeed<WeatherForecast>(), loading: Boolean(s?.pristine) })
+          if (s?.pristine) {
+            void liveApi.getWeather(s.farm.id).then(weather => {
+              if (active) setWeatherFeed({ data: weather, loading: false, error: null, unavailable: false, lastUpdated: nowTimeLabel() })
+            }).catch(cause => {
+              if (active) setWeatherFeed({ ...emptyFeed<WeatherForecast>(), error: cause instanceof Error ? cause.message : "Weather unavailable.", unavailable: true })
+            })
+          }
           setMarketsFeed({
             data: s?.pristine ? d.markets : null,
             loading: false,
@@ -141,7 +163,6 @@ export function App() {
     } else {
       // Real Data Mode: never read synthetic fixtures or localStorage business data.
       setData(null)
-      setPreview(null)
       setPlanFeed(emptyFeed())
       liveApi
         .getFarm(liveFarmId)
@@ -166,8 +187,10 @@ export function App() {
   }, [mode, liveFarmId, loadLiveFeeds])
 
   function handleModeChange(next: DataMode) {
+    if (next !== mode) farmRevision.current += 1
     localStorage.setItem(MODE_KEY, next)
     setMode(next)
+    setPlanStale(false)
   }
 
   const today =
@@ -183,28 +206,65 @@ export function App() {
     try {
       if (mode === "demo") {
         setSnapshot(await api.save(value))
-      } else {
-        const created = await liveApi.createFarm({
-          name: value.farm.name,
-          district: value.farm.district,
-          state: value.farm.state,
-          latitude: value.farm.latitude,
-          longitude: value.farm.longitude,
-          timezone: value.farm.timezone,
-          currency: value.farm.currency,
-          resources: value.farm.resources,
-          source: "live",
-        })
-        localStorage.setItem(LIVE_FARM_KEY, created.id)
-        setLiveFarmId(created.id)
-        setSnapshot({ farm: created, areaHa: value.areaHa, pristine: false })
+        return
       }
+      if (!snapshot || snapshot.farm.id !== value.farm.id) throw new Error("No active backend farm.")
+      const current = snapshot.farm
+      const next = value.farm
+      let farm: Farm
+      if (JSON.stringify(current.resources) !== JSON.stringify(next.resources)) {
+        const resources = await liveApi.replaceResources(current.id, next.resources)
+        farm = { ...current, resources }
+      } else {
+        const removed = current.crops.find(crop => !next.crops.some(item => item.id === crop.id))
+        const changed = next.crops.find(crop =>
+          JSON.stringify(crop) !== JSON.stringify(current.crops.find(item => item.id === crop.id)))
+        if (removed) {
+          farm = await liveApi.deleteCrop(current.id, removed.id)
+        } else if (changed) {
+          const exists = current.crops.some(item => item.id === changed.id)
+          const body = cropInput(changed, current.source)
+          const crop = exists
+            ? await liveApi.replaceCrop(current.id, changed.id, body)
+            : await liveApi.addCrop(current.id, body)
+          farm = { ...current, crops: exists ? current.crops.map(item => item.id === crop.id ? crop : item) : [...current.crops, crop] }
+        } else {
+          return
+        }
+      }
+      setSnapshot({ ...value, farm })
+      farmRevision.current += 1
+      setPlanStale(true)
+      void loadLiveFeeds(farm.id)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save changes.")
       throw e
     } finally {
       setBusy(false)
     }
+  }
+
+  async function finishOnboarding(value: Snapshot) {
+    if (!liveOnboarding && mode === "demo") {
+      await save(value)
+    } else {
+      const { id, crops, ...fields } = value.farm
+      const pending = pendingOnboarding.current
+      const farm = pending?.localId === id
+        ? await liveApi.getFarm(pending.backendId)
+        : await liveApi.createFarm({ ...fields, source: "live" })
+      pendingOnboarding.current = { localId: id, backendId: farm.id }
+      for (const crop of crops) {
+        if (!farm.crops.some(item => item.name.toLowerCase() === crop.name.toLowerCase())) {
+          await liveApi.addCrop(farm.id, cropInput(crop, "live"))
+        }
+      }
+      localStorage.setItem(FARM_KEY, farm.id)
+      setLiveFarmId(farm.id)
+      handleModeChange("live")
+      pendingOnboarding.current = null
+    }
+    navigate("/app/dashboard")
   }
 
   async function demo() {
@@ -222,9 +282,15 @@ export function App() {
     }
   }
 
+  function selectPlan(result: OptimizationResult, stale = false) {
+    setPlanFeed({ ...emptyFeed<OptimizationResult>(), data: result, lastUpdated: nowTimeLabel() })
+    setPlanStale(stale)
+  }
+
   async function handleGeneratePlan() {
     if (!snapshot) return
     if (mode !== "live") return
+    const revision = farmRevision.current
     setPlanFeed(prev => ({ ...prev, loading: true, error: null, unavailable: false }))
     try {
       const throughDate = new Date(today + "T00:00:00+05:30")
@@ -235,13 +301,7 @@ export function App() {
         as_of: today,
         through,
       })
-      setPlanFeed({
-        data: result,
-        loading: false,
-        error: null,
-        unavailable: false,
-        lastUpdated: nowTimeLabel(),
-      })
+      selectPlan(result, revision !== farmRevision.current)
     } catch (e) {
       setPlanFeed(prev => ({
         ...prev,
@@ -251,31 +311,11 @@ export function App() {
       }))
     }
   }
-
-  async function handleApprovePlan(planId: string) {
-    if (!snapshot || mode !== "live") return
-    setPlanFeed(prev => ({ ...prev, loading: true, error: null }))
-    try {
-      const approved = await liveApi.approvePlan(planId, snapshot.farm.id)
-      setPlanFeed(prev =>
-        prev.data
-          ? { ...prev, loading: false, data: { ...prev.data, plan: approved }, lastUpdated: nowTimeLabel() }
-          : { ...prev, loading: false }
-      )
-    } catch (e) {
-      setPlanFeed(prev => ({
-        ...prev,
-        loading: false,
-        error: e instanceof Error ? e.message : "Could not approve plan.",
-        unavailable: e instanceof ApiError ? e.isUnavailable : false,
-      }))
-    }
-  }
   if (loading) return <div className="loading" role="status"><span className="spinner"/>Preparing your farm workspace…</div>
   return <>{error && <div className="global-error" role="alert">{error}<Button variant="ghost" onClick={() => setError("")}>Dismiss</Button></div>}<Routes>
-    <Route path="/" element={<Landing demo={() => void demo()} busy={busy} error={error} preview={preview} data={data}/>}/>
-    <Route path="/onboarding" element={<Onboarding choices={preview?.crops} onComplete={async s => { await save(s); navigate("/app/dashboard") }}/>}/>
-    <Route path="/app" element={snapshot ? <Workspace today={today} mode={mode} onModeChange={handleModeChange}/> : <Navigate to="/" replace/>}>
+    <Route path="/" element={<><Landing demo={() => void demo()} busy={busy} error={error} preview={preview} data={previewData}/><div className="actions"><Button asChild variant="outline"><Link to="/onboarding?mode=live">Set up with live data</Link></Button><Button variant="outline" onClick={() => { handleModeChange("live"); navigate("/app/dashboard") }}>Open backend workspace</Button></div></>}/>
+    <Route path="/onboarding" element={<Onboarding choices={preview?.crops} live={liveOnboarding || mode === "live"} onComplete={finishOnboarding}/>}/>
+    <Route path="/app" element={snapshot ? <Workspace today={today} mode={mode} source={snapshot.farm.source} onModeChange={handleModeChange}/> : <Navigate to="/" replace/>}>
       <Route index element={<Navigate to="dashboard" replace/>}/>
       <Route path="dashboard" element={snapshot && <Dashboard
         snapshot={snapshot}
@@ -283,15 +323,22 @@ export function App() {
         today={today}
         mode={mode}
         weatherFeed={weatherFeed}
-        planFeed={planFeed}
-        onRefreshWeather={() => void loadLiveFeeds(snapshot.farm.id)}
+        planFeed={planStale ? { ...planFeed, data: null } : planFeed}
+        onRefreshWeather={() => {
+          setWeatherFeed(prev => ({ ...prev, loading: true }))
+          void liveApi.getWeather(snapshot.farm.id).then(weather => {
+            setWeatherFeed({ data: weather, loading: false, error: null, unavailable: false, lastUpdated: nowTimeLabel() })
+          }).catch(cause => {
+            setWeatherFeed({ ...emptyFeed<WeatherForecast>(), error: cause instanceof Error ? cause.message : "Weather unavailable.", unavailable: true })
+          })
+        }}
         onGeneratePlan={() => void handleGeneratePlan()}
-        onApprovePlan={planId => void handleApprovePlan(planId)}
       />}/>
       <Route path="farm" element={snapshot && <FarmPage snapshot={snapshot} save={save} busy={busy} today={today} data={data}/>}/>
       <Route path="simulator" element={snapshot && (mode === "live"
         ? <SimulatorPage
             mode={mode}
+            source={snapshot.farm.source}
             farmId={snapshot.farm.id}
             crops={snapshot.farm.crops}
             markets={marketsFeed.data}
@@ -307,8 +354,16 @@ export function App() {
         today={today}
         onRefresh={() => void loadLiveFeeds(snapshot.farm.id)}
       />}/>
-      <Route path="calendar" element={snapshot && <CalendarView snapshot={snapshot} result={planFeed.data ?? data?.result ?? null} markets={marketsFeed.data ?? data?.markets} weather={weatherFeed.data ?? data?.weather}/>}/>
-      {["crisis","assistant"].map((path,i) => <Route key={path} path={path} element={<div className="page-stack"><div><p className="eyebrow">Your intelligence workspace</p><h1>{["Winter Crisis","AI Assistant"][i]}</h1></div><Card><Empty title={["Prepare for the unexpected","Grounded answers for your farm"][i]}><p>{["Weather and resource disruptions will connect to replanning here.","Evidence-based explanations will connect here."][i]}</p><span className="badge">Service integration pending</span></Empty></Card></div>}/>)}
+      <Route path="calendar" element={snapshot && <CalendarView
+        snapshot={snapshot} result={planFeed.data ?? data?.result ?? null}
+        stale={mode === "live" ? planStale : !snapshot.pristine}
+        markets={marketsFeed.data ?? data?.markets} weather={weatherFeed.data ?? data?.weather}
+        onSelectPlan={mode === "live" ? selectPlan : undefined}/>}/>
+      <Route path="crisis" element={snapshot && <CrisisPage
+        key={snapshot.farm.id} farm={snapshot.farm} result={planFeed.data} stale={planStale}
+        markets={marketsFeed.data} today={today} connected={mode === "live"}
+        onConnect={() => handleModeChange("live")} onApproved={selectPlan}/>}/>
+      <Route path="assistant" element={<div className="page-stack"><h1>AI Assistant</h1><Card><Empty title="Grounded answers for your farm"><p>Farm-evidence retrieval and conversational guidance are pending.</p></Empty></Card></div>}/>
     </Route>
     <Route path="*" element={<Empty title="This path is still unplanted"><Button onClick={() => navigate("/")}>Back to home</Button></Empty>}/>
   </Routes></>

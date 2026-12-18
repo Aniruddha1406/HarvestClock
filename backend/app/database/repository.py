@@ -195,13 +195,16 @@ class FarmRepository:
         found = self.store.find("simulation", simulation_key(request))
         if found is None:
             raise NotFound("Simulation was not found")
-        return dto.Simulation.model_validate_json(found[1])
+        payload = json.loads(found[1])
+        for strategy in ("harvest_now", "wait", "store"):
+            payload[strategy].setdefault("status", "feasible")
+        return dto.Simulation.model_validate(payload)
 
-    def insert_simulation(self, simulation: dto.Simulation) -> dto.Simulation:
+    def insert_simulation(self, simulation: dto.Simulation, *, replace: bool = False) -> dto.Simulation:
         key = simulation_key(simulation.request)
-        found = self.store.find("simulation", key)
+        found = None if replace else self.store.find("simulation", key)
         if found is not None:
-            stored = dto.Simulation.model_validate_json(found[1])
+            stored = self.get_simulation(simulation.request)
             if stored == simulation:
                 return stored
             raise Conflict("A different simulation is already stored for this request")
@@ -212,7 +215,7 @@ class FarmRepository:
                 key,
                 dumps(simulation),
                 0,
-                overwrite=False,
+                overwrite=replace,
             )
         log_event("simulation.created", farm_id=simulation.request.farm_id, source=simulation.source)
         return simulation

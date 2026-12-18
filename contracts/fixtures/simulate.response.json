@@ -12,16 +12,19 @@
     "labour_availability": null
   },
   "harvest_now": {
+    "status": "feasible",
     "revenue_paise": 1960000,
     "cost_paise": 210000,
     "net_paise": 1750000
   },
   "wait": {
+    "status": "feasible",
     "revenue_paise": 1995000,
     "cost_paise": 210000,
     "net_paise": 1785000
   },
   "store": {
+    "status": "feasible",
     "revenue_paise": 1995000,
     "cost_paise": 280000,
     "net_paise": 1715000

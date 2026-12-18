@@ -1,13 +1,17 @@
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api.runtime import register_default_integrations
 from .api.v1 import router
 from .database.factory import get_repository
 from .observability import configure_logging, log_event
+from .api.runtime import register_default_integrations
+
+load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
 
 
 def cors_origins() -> list[str]:
@@ -51,6 +55,11 @@ app.add_middleware(
     allow_origins=cors_origins(),
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type"],
+    expose_headers=[
+        "X-HarvestClock-Source", "X-HarvestClock-Provider", "X-HarvestClock-Fetched-At",
+        "X-HarvestClock-Freshness", "X-HarvestClock-Observation-Date", "X-HarvestClock-Fallback",
+        "X-HarvestClock-Missing-Crops", "X-HarvestClock-Winter-Signals",
+    ],
 )
 app.include_router(router)
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import os
 import uuid
-from collections import deque
 from datetime import date
 
 from fastapi import HTTPException
@@ -27,8 +26,8 @@ from ..intelligence.weather import (
 )
 from ..models import v1 as dto
 from ..optimizer.profit import Tariff
-from ..optimizer.scheduler import SolverResult, solve
-from ..optimizer.simulator import SimulationAssumptions, simulate as run_lot_simulation
+from ..optimizer.scheduler import solve
+from .allocations import build_allocations
 from .integrations import register_intelligence, register_optimizer
 from .optimizer_adapter import OptimizerService
 
@@ -169,92 +168,7 @@ class IntegratedIntelligence:
 
     def explain(self, farm_id: str, message: str, language: str) -> dto.AIExplanation:
         del farm_id, message, language
-        raise HTTPException(501, "Contract only")
-
-
-def _build_allocations(
-    result: SolverResult,
-    markets: dto.Markets,
-) -> list[dto.Allocation]:
-    """Convert daily CP-SAT SolverResult into v1 Allocation rows with exact paise totals."""
-    assert result.amounts_paise is not None
-    quote_prices: dict[tuple[str, str, date], int] = {
-        (m.id, q.crop_id, q.day): q.price_paise_per_kg
-        for m in markets.markets
-        for q in m.quotes
-    }
-    batches: dict[str, deque[list[object]]] = {}
-    raw_rows: list[dict[str, object]] = []
-
-    for day_entry in result.schedule:
-        for cid, qty in day_entry.harvested_kg.items():
-            if qty > 0:
-                workers_used = max(1, day_entry.workers.get(cid, 1))
-                batches.setdefault(cid, deque()).append([day_entry.day, qty, workers_used])
-
-        for market_id, crop_sales in day_entry.sales_kg.items():
-            for cid, sold_qty in crop_sales.items():
-                remaining = sold_qty
-                while remaining > 0:
-                    queue = batches.get(cid)
-                    if not queue:
-                        raise Conflict(f"Schedule inconsistency: sold {cid} without prior harvest.")
-                    batch = queue[0]
-                    harvest_day = batch[0]
-                    avail_qty = int(batch[1])  # type: ignore[arg-type]
-                    avail_workers = int(batch[2])  # type: ignore[arg-type]
-                    take_qty = min(remaining, avail_qty)
-                    if take_qty == avail_qty:
-                        workers_alloc = max(1, avail_workers)
-                        queue.popleft()
-                    else:
-                        workers_alloc = max(1, min(avail_workers - 1 if avail_workers > 1 else 1, round(avail_workers * take_qty / avail_qty)))
-                        batch[1] = avail_qty - take_qty
-                        batch[2] = max(1, avail_workers - workers_alloc)
-                    price = quote_prices[(market_id, cid, day_entry.day)]
-                    raw_rows.append(
-                        {
-                            "crop_id": cid,
-                            "market_id": market_id,
-                            "harvest_day": harvest_day,
-                            "sale_day": day_entry.day,
-                            "quantity_kg": take_qty,
-                            "workers": workers_alloc,
-                            "revenue_paise": take_qty * price,
-                        }
-                    )
-                    remaining -= take_qty
-
-    if not raw_rows:
-        return []
-
-    total_cost = result.amounts_paise["cost"]
-    total_qty = sum(int(r["quantity_kg"]) for r in raw_rows)  # type: ignore[arg-type]
-    allocated_cost = 0
-    allocations: list[dto.Allocation] = []
-
-    for idx, row in enumerate(raw_rows):
-        qty = int(row["quantity_kg"])  # type: ignore[arg-type]
-        rev = int(row["revenue_paise"])  # type: ignore[arg-type]
-        if idx == len(raw_rows) - 1:
-            cost = total_cost - allocated_cost
-        else:
-            cost = (total_cost * qty) // total_qty if total_qty > 0 else 0
-            allocated_cost += cost
-        allocations.append(
-            dto.Allocation(
-                crop_id=str(row["crop_id"]),
-                market_id=str(row["market_id"]),
-                harvest_day=row["harvest_day"],  # type: ignore[arg-type]
-                sale_day=row["sale_day"],  # type: ignore[arg-type]
-                quantity_kg=qty,
-                workers=int(row["workers"]),  # type: ignore[arg-type]
-                revenue_paise=rev,
-                cost_paise=cost,
-                net_paise=rev - cost,
-            )
-        )
-    return allocations
+        raise HTTPException(501, "Assistant chat has no farm-evidence retrieval or conversational workflow.")
 
 
 class IntegratedOptimizer:
@@ -318,7 +232,7 @@ class IntegratedOptimizer:
                 f"Optimization {solver_result.status}: no feasible harvest plan for the given constraints and market quotes."
             )
 
-        allocations = _build_allocations(solver_result, markets)
+        allocations = build_allocations(solver_result, markets)
         totals = dto.Returns(
             revenue_paise=solver_result.amounts_paise["revenue"],
             cost_paise=solver_result.amounts_paise["cost"],
@@ -369,103 +283,15 @@ class IntegratedOptimizer:
         *,
         market_report: MarketReport | None = None,
     ) -> dto.Simulation:
-        crop = next((c for c in farm.crops if c.id == request.crop_id), None)
-        if crop is None:
-            raise HTTPException(422, f"Cannot simulate: unknown crop_id '{request.crop_id}' for farm '{farm.id}'.")
-        market = next((m for m in markets.markets if m.id == request.market_id), None)
-        if market is None:
-            raise HTTPException(422, f"Cannot simulate: unknown market_id '{request.market_id}' for farm '{farm.id}'.")
-
-        missing_days = [
-            day.isoformat()
-            for day in (request.as_of, request.compare_day)
-            if not any(q.crop_id == request.crop_id and q.day == day for q in market.quotes)
-        ]
-        if missing_days:
-            raise HTTPException(
-                422,
-                f"Cannot simulate: missing market quotes for crop '{request.crop_id}' in market '{request.market_id}' on {', '.join(missing_days)}.",
-            )
-
         warnings: list[str] = []
-        weather_report = self._optional_weather_report(farm, as_of=request.as_of, warnings=warnings)
-        tariff = self._weather_tariff(farm, weather_report)
-        if request.transportation_cost_paise_per_kg is not None:
-            tariff = tariff.model_copy(
-                update={"transport_paise_per_kg": request.transportation_cost_paise_per_kg}
-            )
-        if request.weather_loss_pct is not None:
-            yield_losses = dict(tariff.weather_yield_loss_pct)
-            yield_losses[(request.crop_id, request.as_of)] = request.weather_loss_pct
-            tariff = tariff.model_copy(update={"weather_yield_loss_pct": yield_losses})
-
-        assumptions = SimulationAssumptions(
-            prices_by_day={
-                day: request.expected_price_paise_per_kg
-                for day in {request.as_of, request.compare_day}
-            }
-            if request.expected_price_paise_per_kg is not None
-            else {},
-            workers=request.labour_availability,
-            storage_paise_per_kg_night=request.storage_cost_paise_per_kg_night,
-        )
-
-        results = run_lot_simulation(
-            farm,
-            markets,
-            request,
-            tariff=tariff,
-            assumptions=assumptions,
-        )
-        infeasible = [name for name, res in results.items() if res.amounts_paise is None]
-        if infeasible:
-            raise Conflict(
-                f"Simulation infeasible for scenario(s): {', '.join(infeasible)}."
-            )
-
-        def _to_returns(res: SolverResult) -> dto.Returns:
-            assert res.amounts_paise is not None
-            return dto.Returns(
-                revenue_paise=res.amounts_paise["revenue"],
-                cost_paise=res.amounts_paise["cost"],
-                net_paise=res.amounts_paise["net"],
-            )
-
-        harvest_now = _to_returns(results["harvest_now"])
-        wait = _to_returns(results["wait"])
-        store = _to_returns(results["store"])
-
-        draft_sim = dto.Simulation(
-            request=request,
-            harvest_now=harvest_now,
-            wait=wait,
-            store=store,
-            explanation=dto.AIExplanation(
-                summary="Pending explanation",
-                reasons=["Computing simulation comparison."],
-                assumptions=[],
-                generator="demo" if farm.source == "demo" else "rules",
-            ),
-            source=farm.source,
-        )
-        state = create_initial_state(
-            request_kind="simulate",
-            farm=farm,
-            as_of=request.as_of,
-            through=request.compare_day,
-            weather_forecast=weather_report.forecast if weather_report else None,
-            weather_report=weather_report,
-            markets=markets,
-            market_report=market_report,
-            simulation=draft_sim,
-        )
-        state["warnings"] = warnings
-        advisor_result = self._advisor.explain(state)
-        explanation = advisor_result.explanation
-        if farm.source == "demo":
-            explanation = explanation.model_copy(update={"generator": "demo"})
-
-        return draft_sim.model_copy(update={"explanation": explanation})
+        weather = self._optional_weather_report(farm, as_of=request.as_of, warnings=warnings)
+        if weather is not None:
+            warnings.extend(weather.provenance.warnings)
+        if market_report is not None:
+            warnings.extend(market_report.provenance.warnings)
+        result = OptimizerService().simulate(request, farm, markets, tariff=self._weather_tariff(farm, weather))
+        result.explanation.assumptions.extend(warning[:2000] for warning in warnings)
+        return result
 
     def replan(
         self,
@@ -474,85 +300,7 @@ class IntegratedOptimizer:
         markets: dto.Markets,
         current: dto.HarvestPlan,
     ) -> dto.OptimizationResult:
-        del current
-        event = request.event
-        pct = event.unavailable_pct
-
-        daily_resource_limits: dict[date, dict[str, int]] = {}
-        harvest_limits: dict[tuple[str, date], int] = {}
-        if event.kind == "worker_shortage":
-            daily_resource_limits[event.day] = {
-                "workers": farm.resources.workers * (100 - pct) // 100
-            }
-        elif event.kind == "truck_loss":
-            daily_resource_limits[event.day] = {
-                "truck_kg_per_day": farm.resources.truck_kg_per_day * (100 - pct) // 100
-            }
-        elif event.kind == "storage_loss":
-            daily_resource_limits[event.day] = {
-                "storage_capacity_kg": farm.resources.storage.capacity_kg * (100 - pct) // 100
-            }
-
-        if event.kind in {"frost", "heavy_rain"}:
-            crop_ids = set(event.affected_crop_ids) or {crop.id for crop in farm.crops}
-            unknown_crop_ids = crop_ids - {crop.id for crop in farm.crops}
-            if unknown_crop_ids:
-                raise HTTPException(
-                    422,
-                    f"Crisis event references unknown crops: {', '.join(sorted(unknown_crop_ids))}.",
-                )
-            harvest_limits.update(
-                {
-                    (crop_id, event.day): next(
-                        crop.quantity_kg for crop in farm.crops if crop.id == crop_id
-                    )
-                    * (100 - pct)
-                    // 100
-                    for crop_id in crop_ids
-                }
-            )
-
-        warnings: list[str] = []
-        weather_report = self._optional_weather_report(farm, as_of=request.as_of, warnings=warnings)
-        tariff = self._weather_tariff(farm, weather_report)
-
-        solver_result = solve(
-            farm,
-            markets,
-            request,
-            tariff=tariff,
-            daily_resource_limits=daily_resource_limits,
-            harvest_limits=harvest_limits,
-        )
-        if solver_result.status not in ("optimal", "feasible") or solver_result.amounts_paise is None:
-            raise Conflict(
-                f"Replanning {solver_result.status}: no feasible harvest plan after {event.kind} on {event.day.isoformat()}."
-            )
-
-        allocations = _build_allocations(solver_result, markets)
-        totals = dto.Returns(
-            revenue_paise=solver_result.amounts_paise["revenue"],
-            cost_paise=solver_result.amounts_paise["cost"],
-            net_paise=solver_result.amounts_paise["net"],
-        )
-        plan = dto.HarvestPlan(
-            id=str(uuid.uuid4()),
-            farm_id=farm.id,
-            status="draft",
-            allocations=allocations,
-            totals=totals,
-            source=farm.source,
-        )
-        return dto.OptimizationResult(
-            plan=plan,
-            explanation=dto.AIExplanation(
-                generator="demo" if farm.source == "demo" else "rules",
-                summary=f"Replanned after {event.kind} on {event.day.isoformat()}.",
-                reasons=[f"Crisis unavailable capacity: {pct}%."],
-                assumptions=[],
-            ),
-            warnings=[*warnings, *solver_result.conflicts],
-        )
+        return OptimizerService().replan(request, farm, markets, current)
 
 
 def register_default_integrations() -> None:

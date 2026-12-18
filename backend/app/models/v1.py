@@ -178,11 +178,23 @@ class SimulateRequest(DTO):
         return self
 
 
+class FeasibleStrategy(Returns):
+    status: Literal["feasible"]
+
+
+class InfeasibleStrategy(DTO):
+    status: Literal["infeasible"]
+    reason: Text
+
+
+StrategyResult = Annotated[FeasibleStrategy | InfeasibleStrategy, Field(discriminator="status")]
+
+
 class Simulation(DTO):
     request: SimulateRequest
-    harvest_now: Returns
-    wait: Returns
-    store: Returns
+    harvest_now: StrategyResult
+    wait: StrategyResult
+    store: StrategyResult
     explanation: AIExplanation
     source: Source
 

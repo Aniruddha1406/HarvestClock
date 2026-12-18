@@ -1,6 +1,7 @@
 """Integration tests for FastAPI weather, market, optimize, and simulate endpoints."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 import pytest
@@ -203,6 +204,33 @@ def test_invalid_farm_id_returns_404_and_422(client: TestClient):
     assert client.get("/api/v1/markets/invalid$id!").status_code == 422
 
 
+def test_demo_feeds_can_load_concurrently(client: TestClient):
+    def read_feed(endpoint):
+        response = client.get(f"/api/v1/{endpoint}/wb-01")
+        assert response.status_code == 200
+        assert response.headers["X-HarvestClock-Source"] == "demo"
+
+    with ThreadPoolExecutor(max_workers=8) as workers:
+        list(workers.map(read_feed, ("weather", "markets") * 12))
+
+
+def test_location_weather_for_demo_farm_uses_coordinates(client: TestClient):
+    farm = client.get("/api/v1/farms/wb-01").json()
+    today = now_ist().date()
+
+    def provider(url, params, timeout):
+        assert params["latitude"] == farm["latitude"]
+        assert params["longitude"] == farm["longitude"]
+        return 200, _open_meteo_payload(today)
+
+    set_weather_service(WeatherService(OpenMeteoConfig(max_retries=0), http_get=provider))
+    response = client.get("/api/v1/weather/wb-01?location_live=true")
+    assert response.status_code == 200
+    assert response.json()["source"] == "live"
+    assert response.json()["as_of"] == today.isoformat()
+    assert response.headers["X-HarvestClock-Provider"] == "open-meteo"
+
+
 def test_optimize_and_simulate_live_and_missing_inputs(client: TestClient):
     farm_id, crops = _create_live_farm(client, with_crops=True)
     tomato_id = next(c["id"] for c in crops if c["name"] == "Tomato")
@@ -284,7 +312,7 @@ def test_optimize_and_simulate_live_and_missing_inputs(client: TestClient):
     assert sim_body["source"] == "live"
     assert sim_body["wait"]["net_paise"] > sim_body["harvest_now"]["net_paise"]
 
-    # Missing quote for compare_day -> clear 422 validation error.
+    # A missing later quote still permits the same-day strategy.
     bad_sim = client.post(
         "/api/v1/simulate",
         json={
@@ -295,9 +323,43 @@ def test_optimize_and_simulate_live_and_missing_inputs(client: TestClient):
             "compare_day": (tomorrow + timedelta(days=2)).isoformat(),
         },
     )
-    assert bad_sim.status_code == 422
-    assert "missing market quotes" in bad_sim.json()["detail"].lower()
+    assert bad_sim.status_code == 200
+    assert bad_sim.json()["harvest_now"]["status"] == "feasible"
+    assert bad_sim.json()["wait"]["status"] == "infeasible"
+    assert "No market quote" in bad_sim.json()["wait"]["reason"]
+    assert bad_sim.json()["store"]["status"] == "infeasible"
 
+
+def test_demo_simulation_independent_strategies(client: TestClient):
+    from backend.app.database.factory import get_repository
+    from backend.app.database.seed import restore_demo
+
+    restore_demo(get_repository())
+    body = {"farm_id": "wb-01", "market_id": "m0", "as_of": "2026-12-20", "compare_day": "2026-12-21"}
+    potato = client.post("/api/v1/simulate", json={**body, "crop_id": "potato"})
+    assert potato.status_code == 200
+    assert all(potato.json()[key]["status"] == "infeasible" for key in ("harvest_now", "wait", "store"))
+    assert "2000 kg" in potato.json()["harvest_now"]["reason"]
+    assert "800 kg" in potato.json()["store"]["reason"]
+
+    strawberry = client.post("/api/v1/simulate", json={**body, "crop_id": "strawberry"})
+    assert strawberry.status_code == 200
+    assert all(strawberry.json()[key]["status"] == "feasible" for key in ("harvest_now", "wait", "store"))
+
+    mixed = client.post("/api/v1/simulate", json={**body, "crop_id": "strawberry", "compare_day": "2026-12-24"})
+    assert mixed.status_code == 200
+    assert mixed.json()["harvest_now"]["status"] == "feasible"
+    assert "outside" in mixed.json()["wait"]["reason"]
+
+
+def test_assistant_reports_missing_workflow_on_demo_and_live(client: TestClient):
+    farm_id, _ = _create_live_farm(client, with_crops=False)
+    for candidate in ("wb-01", farm_id):
+        response = client.post("/api/v1/assistant/chat", json={
+            "farm_id": candidate, "message": "What should I harvest?", "language": "en",
+        })
+        assert response.status_code == 501
+        assert "farm-evidence retrieval" in response.json()["detail"]
 
 def _seed_live_providers(today: date, tomorrow: date) -> None:
     set_weather_service(
@@ -430,60 +492,6 @@ def test_plan_persistence_approval_and_simulation_isolation(client: TestClient):
     assert client.get(f"/api/v1/plans/{plan_id}").json()["status"] == "approved"
 
 
-def test_infeasible_simulate_returns_409(client: TestClient):
-    today = now_ist().date()
-    tomorrow = today + timedelta(days=1)
-    _seed_live_providers(today, tomorrow)
-
-    farm_resp = client.post(
-        "/api/v1/farms",
-        json={
-            "name": "Zero Storage Farm",
-            "state": "West Bengal",
-            "district": "Nadia",
-            "latitude": 23.4,
-            "longitude": 88.5,
-            "timezone": "Asia/Kolkata",
-            "currency": "INR",
-            "resources": {
-                "workers": 6,
-                "truck_kg_per_day": 1000,
-                "storage": {"capacity_kg": 0, "cost_paise_per_kg_day": 100},
-                "operating_budget_paise": 2000000,
-            },
-            "source": "live",
-        },
-    )
-    assert farm_resp.status_code == 201
-    farm_id = farm_resp.json()["id"]
-    crop_resp = client.post(
-        f"/api/v1/farms/{farm_id}/crops",
-        json={
-            "name": "Tomato",
-            "quantity_kg": 400,
-            "window_start": today.isoformat(),
-            "window_end": tomorrow.isoformat(),
-            "kg_per_worker_day": 150,
-            "source": "live",
-        },
-    )
-    assert crop_resp.status_code == 201
-    tomato_id = crop_resp.json()["id"]
-
-    sim_res = client.post(
-        "/api/v1/simulate",
-        json={
-            "farm_id": farm_id,
-            "crop_id": tomato_id,
-            "market_id": "nadia-krishnagar",
-            "as_of": today.isoformat(),
-            "compare_day": tomorrow.isoformat(),
-        },
-    )
-    assert sim_res.status_code == 409
-    assert "infeasible" in sim_res.json()["detail"].lower()
-
-
 def test_demo_routes_and_replan_flow(client: TestClient):
     assert client.get("/api/v1/weather/wb-01").status_code == 200
     assert client.get("/api/v1/markets/wb-01").status_code == 200
@@ -522,3 +530,4 @@ def test_demo_routes_and_replan_flow(client: TestClient):
     new_plan = replan_res.json()["plan"]
     assert new_plan["id"] != plan_id
     assert client.get(f"/api/v1/plans/{new_plan['id']}").status_code == 200
+

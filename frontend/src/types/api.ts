@@ -432,6 +432,20 @@ export interface components {
              */
             source: "demo" | "live";
         };
+        /** FeasibleStrategy */
+        FeasibleStrategy: {
+            /** Revenue Paise */
+            revenue_paise: number;
+            /** Cost Paise */
+            cost_paise: number;
+            /** Net Paise */
+            net_paise: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "feasible";
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -469,6 +483,16 @@ export interface components {
              * @constant
              */
             version: "v1";
+        };
+        /** InfeasibleStrategy */
+        InfeasibleStrategy: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "infeasible";
+            /** Reason */
+            reason: string;
         };
         /** Market */
         Market: {
@@ -601,9 +625,12 @@ export interface components {
         /** Simulation */
         Simulation: {
             request: components["schemas"]["SimulateRequest"];
-            harvest_now: components["schemas"]["Returns"];
-            wait: components["schemas"]["Returns"];
-            store: components["schemas"]["Returns"];
+            /** Harvest Now */
+            harvest_now: components["schemas"]["FeasibleStrategy"] | components["schemas"]["InfeasibleStrategy"];
+            /** Wait */
+            wait: components["schemas"]["FeasibleStrategy"] | components["schemas"]["InfeasibleStrategy"];
+            /** Store */
+            store: components["schemas"]["FeasibleStrategy"] | components["schemas"]["InfeasibleStrategy"];
             explanation: components["schemas"]["AIExplanation"];
             /**
              * Source
@@ -1069,7 +1096,9 @@ export interface operations {
     };
     get_weather: {
         parameters: {
-            query?: never;
+            query?: {
+                location_live?: boolean;
+            };
             header?: never;
             path: {
                 farm_id: string;

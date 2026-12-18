@@ -780,7 +780,10 @@ class AgmarknetMarketProvider:
                 if not exc.retryable:
                     raise
             except Exception as exc:  # noqa: BLE001 - normalize transport exceptions
-                last_exc = MarketDataError(f"AGMARKNET request failed: {exc}", retryable=True)
+                # Transport exceptions may include the request URL and its API key.
+                last_exc = MarketDataError(
+                    f"AGMARKNET transport failed ({type(exc).__name__}).", retryable=True
+                )
 
             if attempt + 1 < attempts and self.config.retry_backoff_seconds > 0:
                 self._sleep(self.config.retry_backoff_seconds * (attempt + 1))

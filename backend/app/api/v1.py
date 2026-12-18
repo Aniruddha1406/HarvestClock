@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException, Response
-from fastapi.concurrency import run_in_threadpool
 
 from ..database.errors import Conflict, NotFound
 from ..database.factory import get_repository
@@ -8,9 +7,7 @@ from ..intelligence.market import MarketDataError
 from ..intelligence.weather import WeatherProviderError
 from ..models import v1 as dto
 from .integrations import current_intelligence, current_optimizer
-from .runtime import IntegratedIntelligence, IntegratedOptimizer, register_default_integrations
-
-register_default_integrations()
+from .runtime import IntegratedIntelligence, IntegratedOptimizer
 
 router = APIRouter(prefix="/api/v1")
 
@@ -83,79 +80,80 @@ def replace_resources(
 
 
 @pending.get("/weather/{farm_id}", operation_id="get_weather")
-async def get_weather(
+def get_weather(
     farm_id: dto.Id,
     response: Response,
+    location_live: bool = False,
     repo: FarmRepository = Depends(get_repository),
 ) -> dto.WeatherForecast:
     intelligence = current_intelligence()
     if intelligence is None:
         raise HTTPException(501, "Contract only")
 
-    def run() -> tuple[dto.WeatherForecast, dict[str, str]]:
-        farm = repo.get_farm(farm_id)
-        try:
-            if isinstance(intelligence, IntegratedIntelligence):
-                report = intelligence.get_weather_report(farm)
-                headers = {
-                    "X-HarvestClock-Source": report.provenance.source,
-                    "X-HarvestClock-Provider": report.provenance.provider,
-                    "X-HarvestClock-Fetched-At": report.provenance.fetched_at.isoformat(),
-                    "X-HarvestClock-Freshness": report.provenance.freshness,
-                    "X-HarvestClock-Winter-Signals": str(len(report.winter_signals)),
-                }
-                return report.forecast, headers
-            forecast = intelligence.forecast(farm)
-            return forecast, {"X-HarvestClock-Source": forecast.source}
-        except WeatherProviderError as exc:
-            raise HTTPException(503, f"Weather provider unavailable: {exc}") from exc
+    farm = _call(lambda: repo.get_farm(farm_id))
+    try:
+        if isinstance(intelligence, IntegratedIntelligence):
+            if location_live:
+                from ..intelligence.state import now_ist
+                from .runtime import get_weather_service
 
-    forecast, headers = await run_in_threadpool(_call, run)
-    for k, v in headers.items():
-        response.headers[k] = v
-    return forecast
+                report = get_weather_service().get_weather(
+                    farm_id=farm.id, latitude=farm.latitude, longitude=farm.longitude,
+                    as_of=now_ist().date(), timezone_name=farm.timezone,
+                    use_live=True, allow_fallback=False,
+                )
+            else:
+                report = intelligence.get_weather_report(farm)
+            response.headers["X-HarvestClock-Source"] = report.provenance.source
+            response.headers["X-HarvestClock-Provider"] = report.provenance.provider
+            response.headers["X-HarvestClock-Fetched-At"] = report.provenance.fetched_at.isoformat()
+            response.headers["X-HarvestClock-Freshness"] = report.provenance.freshness
+            response.headers["X-HarvestClock-Fallback"] = str(report.provenance.is_fallback).lower()
+            if report.provenance.observation_date is not None:
+                response.headers["X-HarvestClock-Observation-Date"] = report.provenance.observation_date.isoformat()
+            response.headers["X-HarvestClock-Winter-Signals"] = str(len(report.winter_signals))
+            return report.forecast
+        forecast = intelligence.forecast(farm)
+        response.headers["X-HarvestClock-Source"] = forecast.source
+        return forecast
+    except WeatherProviderError as exc:
+        raise HTTPException(503, f"Weather provider unavailable: {exc}") from exc
 
 
 @pending.get("/markets/{farm_id}", operation_id="get_markets")
-async def get_markets(
+def get_markets(
     farm_id: dto.Id,
     response: Response,
     repo: FarmRepository = Depends(get_repository),
 ) -> dto.Markets:
-    def run() -> tuple[dto.Markets, dict[str, str]]:
-        farm = repo.get_farm(farm_id)
-        if farm.source == "demo":
-            markets = repo.get_markets(farm_id)
-            return markets, {
-                "X-HarvestClock-Source": "demo",
-                "X-HarvestClock-Provider": "fixture",
-                "X-HarvestClock-Freshness": "demo",
-            }
+    farm = _call(lambda: repo.get_farm(farm_id))
+    if farm.source == "demo":
+        markets = _call(lambda: repo.get_markets(farm_id))
+        response.headers["X-HarvestClock-Source"] = "demo"
+        response.headers["X-HarvestClock-Provider"] = "fixture"
+        response.headers["X-HarvestClock-Freshness"] = "demo"
+        response.headers["X-HarvestClock-Fallback"] = "false"
+        response.headers["X-HarvestClock-Observation-Date"] = markets.as_of.isoformat()
+        return markets
 
-        intelligence = current_intelligence()
-        if not isinstance(intelligence, IntegratedIntelligence):
-            raise HTTPException(501, "Contract only")
-        try:
-            report = intelligence.get_market_report(farm)
-        except MarketDataError as exc:
-            raise HTTPException(503, f"Live market data unavailable: {exc}") from exc
+    intelligence = current_intelligence()
+    if not isinstance(intelligence, IntegratedIntelligence):
+        raise HTTPException(501, "Contract only")
+    try:
+        report = intelligence.get_market_report(farm)
+    except MarketDataError as exc:
+        raise HTTPException(503, f"Live market data unavailable: {exc}") from exc
 
-        headers = {
-            "X-HarvestClock-Source": report.provenance.source,
-            "X-HarvestClock-Provider": report.provenance.provider,
-            "X-HarvestClock-Fetched-At": report.provenance.fetched_at.isoformat(),
-            "X-HarvestClock-Freshness": report.provenance.freshness,
-        }
-        if report.provenance.observation_date is not None:
-            headers["X-HarvestClock-Observation-Date"] = report.provenance.observation_date.isoformat()
-        if report.missing_crop_ids:
-            headers["X-HarvestClock-Missing-Crops"] = ",".join(report.missing_crop_ids)
-        return report.markets, headers
-
-    markets, headers = await run_in_threadpool(_call, run)
-    for k, v in headers.items():
-        response.headers[k] = v
-    return markets
+    response.headers["X-HarvestClock-Source"] = report.provenance.source
+    response.headers["X-HarvestClock-Provider"] = report.provenance.provider
+    response.headers["X-HarvestClock-Fetched-At"] = report.provenance.fetched_at.isoformat()
+    response.headers["X-HarvestClock-Freshness"] = report.provenance.freshness
+    response.headers["X-HarvestClock-Fallback"] = str(report.provenance.is_fallback).lower()
+    if report.provenance.observation_date is not None:
+        response.headers["X-HarvestClock-Observation-Date"] = report.provenance.observation_date.isoformat()
+    if report.missing_crop_ids:
+        response.headers["X-HarvestClock-Missing-Crops"] = ",".join(report.missing_crop_ids)
+    return report.markets
 
 
 def _resolve_markets_for_planning(
@@ -172,15 +170,12 @@ def _resolve_markets_for_planning(
             report = intelligence.get_market_report(farm, as_of=as_of)
             return report.markets, report
         except MarketDataError as exc:
-            try:
-                return repo.get_markets(farm.id), None
-            except NotFound:
-                raise HTTPException(422, f"Missing required live market data: {exc}") from exc
+            raise HTTPException(422, f"Missing required live market data: {exc}") from exc
     return repo.get_markets(farm.id), None
 
 
 @pending.post("/optimize", operation_id="optimize")
-async def optimize(body: dto.OptimizeRequest, repo: FarmRepository = Depends(get_repository)) -> dto.OptimizationResult:
+def optimize(body: dto.OptimizeRequest, repo: FarmRepository = Depends(get_repository)) -> dto.OptimizationResult:
     optimizer = current_optimizer()
     if optimizer is None:
         raise HTTPException(501, "Contract only")
@@ -195,45 +190,29 @@ async def optimize(body: dto.OptimizeRequest, repo: FarmRepository = Depends(get
         repo.insert_plan(result.plan)
         return result
 
-    return await run_in_threadpool(_call, run)
+    return _call(run)
 
 
 @pending.post("/simulate", operation_id="simulate")
-async def simulate(body: dto.SimulateRequest, repo: FarmRepository = Depends(get_repository)) -> dto.Simulation:
+def simulate(body: dto.SimulateRequest, repo: FarmRepository = Depends(get_repository)) -> dto.Simulation:
     optimizer = current_optimizer()
     if optimizer is None:
         raise HTTPException(501, "Contract only")
 
     def run() -> dto.Simulation:
         farm = repo.get_farm(body.farm_id)
-        if farm.source == "demo":
-            try:
-                return repo.get_simulation(body)
-            except NotFound:
-                pass
         markets, market_report = _resolve_markets_for_planning(farm, body.as_of, repo)
         if isinstance(optimizer, IntegratedOptimizer):
             result = optimizer.simulate(body, farm, markets, market_report=market_report)
         else:
             result = optimizer.simulate(body, farm, markets)
-        try:
-            return repo.insert_simulation(result)
-        except Conflict:
-            if farm.source == "demo":
-                existing = repo.get_simulation(body)
-                if (
-                    existing.harvest_now == result.harvest_now
-                    and existing.wait == result.wait
-                    and existing.store == result.store
-                ):
-                    return existing
-            raise
+        return repo.insert_simulation(result, replace=True)
 
-    return await run_in_threadpool(_call, run)
+    return _call(run)
 
 
 @pending.post("/crisis/replan", operation_id="replan")
-async def replan(body: dto.ReplanRequest, repo: FarmRepository = Depends(get_repository)) -> dto.OptimizationResult:
+def replan(body: dto.ReplanRequest, repo: FarmRepository = Depends(get_repository)) -> dto.OptimizationResult:
     optimizer = current_optimizer()
     if optimizer is None:
         raise HTTPException(501, "Contract only")
@@ -250,7 +229,7 @@ async def replan(body: dto.ReplanRequest, repo: FarmRepository = Depends(get_rep
         repo.insert_plan(result.plan)
         return result
 
-    return await run_in_threadpool(_call, run)
+    return _call(run)
 
 
 @pending.get("/plans/{id}", operation_id="get_plan")

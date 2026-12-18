@@ -16,6 +16,12 @@ SPEC = app.openapi()
 CLIENT = TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def start_app():
+    with CLIENT:
+        yield
+
+
 def fixture(name, part="response"):
     return json.loads((ROOT / "fixtures" / f"{name}.{part}.json").read_text(encoding="utf-8"))
 

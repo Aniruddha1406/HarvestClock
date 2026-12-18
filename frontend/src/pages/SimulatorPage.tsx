@@ -15,6 +15,7 @@ import {
 
 export function SimulatorPage({
   mode,
+  source,
   farmId,
   crops,
   markets,
@@ -22,6 +23,7 @@ export function SimulatorPage({
   onSimulate,
 }: {
   mode: DataMode
+  source: Crop["source"]
   farmId: string
   crops: Crop[]
   markets: Markets | null
@@ -30,7 +32,12 @@ export function SimulatorPage({
 }) {
   const [cropId, setCropId] = useState(crops[0]?.id ?? "")
   const [marketId, setMarketId] = useState(markets?.markets[0]?.id ?? "")
-  const [compareDay, setCompareDay] = useState(today)
+  const [asOf, setAsOf] = useState(crops[0]?.window_start ?? today)
+  const [compareDay, setCompareDay] = useState(() => {
+    const day = new Date((crops[0]?.window_start ?? today) + "T00:00:00Z")
+    day.setUTCDate(day.getUTCDate() + 1)
+    return day.toISOString().slice(0, 10)
+  })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<Simulation | null>(null)
@@ -41,17 +48,29 @@ export function SimulatorPage({
     ? marketId
     : (markets?.markets[0]?.id ?? "")
 
+  function selectCrop(id: string) {
+    setCropId(id)
+    const crop = crops.find(item => item.id === id)
+    if (!crop) return
+    setAsOf(crop.window_start)
+    const nextDay = new Date(crop.window_start + "T00:00:00Z")
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1)
+    setCompareDay(nextDay.toISOString().slice(0, 10))
+    setResult(null)
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!selectedCropId || !selectedMarketId) return
     setLoading(true)
     setError(null)
+    setResult(null)
     try {
       const sim = await onSimulate({
         farm_id: farmId,
         crop_id: selectedCropId,
         market_id: selectedMarketId,
-        as_of: today,
+        as_of: asOf,
         compare_day: compareDay,
       })
       setResult(sim)
@@ -68,11 +87,11 @@ export function SimulatorPage({
       <Reveal className="page-heading">
         <div>
           <p className="eyebrow">
-            <span className="status-dot" /> {mode === "live" ? "REAL DATA MODE" : "DEMO MODE"}
+            <span className="status-dot" /> {source === "demo" ? "DEMONSTRATION DATA" : "REAL DATA MODE"}
           </p>
           <h1>Harvest Simulator</h1>
           <p className="muted">
-            Compare harvest now, wait, or store against live backend economics.
+            Compare harvest now, wait, or store using the farm resources and dated market quotes.
             {lastUpdated && <> · Updated {lastUpdated}</>}
           </p>
         </div>
@@ -95,7 +114,7 @@ export function SimulatorPage({
           <Card title="Scenario parameters">
             <form onSubmit={e => void handleSubmit(e)} className="form-stack">
               <Field label="Crop lot">
-                <select value={selectedCropId} onChange={e => setCropId(e.target.value)}>
+                <select value={selectedCropId} onChange={e => selectCrop(e.target.value)}>
                   {crops.map(c => (
                     <option key={c.id} value={c.id}>
                       {c.name} ({c.quantity_kg.toLocaleString("en-IN")} kg)
@@ -112,16 +131,24 @@ export function SimulatorPage({
                   ))}
                 </select>
               </Field>
+              <Field label="Harvest now day">
+                <input type="date" value={asOf} onChange={e => setAsOf(e.target.value)} required/>
+              </Field>
               <Field label="Compare day">
                 <input
                   type="date"
                   value={compareDay}
-                  min={today}
+                  min={asOf}
                   onChange={e => setCompareDay(e.target.value)}
                   required
                 />
               </Field>
-              <Button disabled={loading}>
+              <p className="muted">
+                Each strategy currently requires the entire crop lot to be handled on the specified day.
+                Harvest windows, daily labour, transport, demand and storage limits can make a strategy infeasible.
+                {source === "demo" && " This farm uses demonstration data, including market quotes."}
+              </p>
+              <Button disabled={loading || !asOf || compareDay <= asOf}>
                 <SlidersHorizontal size={15} /> {loading ? "Simulating…" : "Run simulation"}
               </Button>
               {error && (
@@ -149,15 +176,15 @@ export function SimulatorPage({
                 <div className="review-list">
                   <div>
                     <span>Harvest now</span>
-                    <strong>{money(result.harvest_now.net_paise)} net</strong>
+                    <strong>{result.harvest_now.status === "feasible" ? `${money(result.harvest_now.net_paise)} net` : `Infeasible. ${result.harvest_now.reason}`}</strong>
                   </div>
                   <div>
                     <span>Wait until {dateLabel(result.request.compare_day)}</span>
-                    <strong>{money(result.wait.net_paise)} net</strong>
+                    <strong>{result.wait.status === "feasible" ? `${money(result.wait.net_paise)} net` : `Infeasible. ${result.wait.reason}`}</strong>
                   </div>
                   <div>
                     <span>Harvest &amp; store</span>
-                    <strong>{money(result.store.net_paise)} net</strong>
+                    <strong>{result.store.status === "feasible" ? `${money(result.store.net_paise)} net` : `Infeasible. ${result.store.reason}`}</strong>
                   </div>
                 </div>
                 <p className="muted">{result.explanation.summary}</p>

@@ -8,7 +8,19 @@ for (const width of [1920, 1440, 900, 390, 375]) {
     page.on("pageerror", e => errors.push(e.message))
     async function capture(name: string) {
       await page.evaluate(() => document.fonts.ready)
-      await expect.poll(() => page.locator("img").evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBeTruthy()
+      for (const image of await page.locator("img").all()) {
+        await image.scrollIntoViewIfNeeded()
+        await image.evaluate(async node => {
+          const img = node as HTMLImageElement
+          try {
+            await img.decode()
+          } catch {
+            throw new Error(`Image failed to decode: ${img.currentSrc || img.src}`)
+          }
+          if (!img.naturalWidth) throw new Error(`Image has no natural width: ${img.src}`)
+        })
+      }
+      await page.evaluate(() => window.scrollTo(0, 0))
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
       await page.screenshot({ path: "test-results/redesign/" + name + "-" + width + ".png", fullPage: true })
     }

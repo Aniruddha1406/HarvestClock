@@ -60,8 +60,10 @@ def test_storage_infeasible_is_explicit():
     assert comparison["store"].status == "infeasible"
     assert "0 kg capacity" in comparison["store"].conflicts[0]
     assert comparison["wait"].status == "optimal"
-    with pytest.raises(ValueError, match="store: infeasible"):
-        comparison.to_v1()
+    response = comparison.to_v1()
+    assert response.store.status == "infeasible"
+    assert "0 kg capacity" in response.store.reason
+    assert response.wait.status == "feasible"
 
 
 @pytest.mark.parametrize("days", [0, -1])

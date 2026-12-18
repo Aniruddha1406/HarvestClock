@@ -295,7 +295,7 @@ def build_evidence_packet(state: IntelligenceState) -> EvidencePacket:
         options = {}
         for opt_key in ("harvest_now", "wait", "store"):
             opt_val = simulation.get(opt_key)
-            if isinstance(opt_val, dict):
+            if isinstance(opt_val, dict) and opt_val.get("status") != "infeasible" and "net_paise" in opt_val:
                 net_p = int(opt_val.get("net_paise", 0))
                 options[opt_key] = {
                     "revenue_paise": int(opt_val.get("revenue_paise", 0)),

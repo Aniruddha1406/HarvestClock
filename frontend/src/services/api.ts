@@ -1,9 +1,14 @@
 import type { components } from "../types/api"
+import farmFixture from "../../../contracts/fixtures/get_farm.response.json"
+import planFixture from "../../../contracts/fixtures/optimize.response.json"
+import weatherFixture from "../../../contracts/fixtures/get_weather.response.json"
+import marketFixture from "../../../contracts/fixtures/get_markets.response.json"
 
 export type Farm = components["schemas"]["Farm"]
 export type FarmInput = components["schemas"]["FarmInput"]
 export type Crop = components["schemas"]["Crop"]
 export type CropInput = components["schemas"]["CropInput"]
+export type ReplanRequest = components["schemas"]["ReplanRequest"]
 export type Resource = components["schemas"]["Resource"]
 export type WeatherForecast = components["schemas"]["WeatherForecast"]
 export type Markets = components["schemas"]["Markets"]
@@ -12,7 +17,6 @@ export type OptimizeRequest = components["schemas"]["OptimizeRequest"]
 export type OptimizationResult = components["schemas"]["OptimizationResult"]
 export type SimulateRequest = components["schemas"]["SimulateRequest"]
 export type Simulation = components["schemas"]["Simulation"]
-export type ReplanRequest = components["schemas"]["ReplanRequest"]
 export type Health = components["schemas"]["Health"]
 export type DataMode = "demo" | "live"
 export type Snapshot = { farm: Farm; areaHa: number | null; pristine: boolean }
@@ -53,6 +57,9 @@ async function request<T>(path: string, init: RequestInit & { timeoutMs?: number
       try {
         const body = (await res.json()) as { detail?: unknown }
         if (typeof body?.detail === "string") detail = body.detail
+        else if (Array.isArray(body?.detail)) {
+          detail = body.detail.map(issue => `${issue.loc?.slice(1).join(".") || "Input"}: ${issue.msg}`).join(" · ")
+        }
       } catch {
         // ignore non-JSON error bodies
       }
@@ -70,22 +77,36 @@ async function request<T>(path: string, init: RequestInit & { timeoutMs?: number
   }
 }
 
+const farmPath = (id: string) => `/api/v1/farms/${encodeURIComponent(id)}`
+const planPath = (id: string) => `/api/v1/plans/${encodeURIComponent(id)}`
+const write = (method: "POST" | "PUT", body: object, timeoutMs?: number) =>
+  ({ method, body: JSON.stringify(body), timeoutMs })
+
+export function cropInput(crop: Crop, source: Crop["source"]): CropInput {
+  return {
+    name: crop.name, quantity_kg: crop.quantity_kg, window_start: crop.window_start,
+    window_end: crop.window_end, kg_per_worker_day: crop.kg_per_worker_day, source,
+  }
+}
+
 export const liveApi = {
+  getResources: (id: string, timeoutMs?: number) => request<Resource>(farmPath(id) + "/resources", { timeoutMs }),
+  replaceResources: (id: string, body: Resource) => request<Resource>(farmPath(id) + "/resources", write("PUT", body)),
+  addCrop: (id: string, body: CropInput) => request<Crop>(farmPath(id) + "/crops", write("POST", body)),
+  replaceCrop: (id: string, cropId: string, body: CropInput) =>
+    request<Crop>(farmPath(id) + "/crops/" + encodeURIComponent(cropId), write("PUT", body)),
+  deleteCrop: (id: string, cropId: string) =>
+    request<Farm>(farmPath(id) + "/crops/" + encodeURIComponent(cropId), { method: "DELETE" }),
+  getPlan: (id: string) => request<HarvestPlan>(planPath(id)),
+  approvePlan: (id: string, farmId: string) => request<HarvestPlan>(planPath(id) + "/approve", write("POST", { farm_id: farmId })),
+  replan: (body: ReplanRequest) => request<OptimizationResult>("/api/v1/crisis/replan", write("POST", body, 45000)),
   health: (timeoutMs?: number) => request<Health>("/api/v1/health", { timeoutMs }),
   getFarm: (farmId: string, timeoutMs?: number) => request<Farm>(`/api/v1/farms/${encodeURIComponent(farmId)}`, { timeoutMs }),
   createFarm: (body: FarmInput, timeoutMs?: number) => request<Farm>("/api/v1/farms", { method: "POST", body: JSON.stringify(body), timeoutMs }),
-  addCrop: (farmId: string, body: CropInput, timeoutMs?: number) => request<Crop>(`/api/v1/farms/${encodeURIComponent(farmId)}/crops`, { method: "POST", body: JSON.stringify(body), timeoutMs }),
-  replaceCrop: (farmId: string, cropId: string, body: CropInput, timeoutMs?: number) => request<Crop>(`/api/v1/farms/${encodeURIComponent(farmId)}/crops/${encodeURIComponent(cropId)}`, { method: "PUT", body: JSON.stringify(body), timeoutMs }),
-  deleteCrop: (farmId: string, cropId: string, timeoutMs?: number) => request<Farm>(`/api/v1/farms/${encodeURIComponent(farmId)}/crops/${encodeURIComponent(cropId)}`, { method: "DELETE", timeoutMs }),
-  getResources: (farmId: string, timeoutMs?: number) => request<Resource>(`/api/v1/farms/${encodeURIComponent(farmId)}/resources`, { timeoutMs }),
-  replaceResources: (farmId: string, body: Resource, timeoutMs?: number) => request<Resource>(`/api/v1/farms/${encodeURIComponent(farmId)}/resources`, { method: "PUT", body: JSON.stringify(body), timeoutMs }),
-  getWeather: (farmId: string, timeoutMs?: number) => request<WeatherForecast>(`/api/v1/weather/${encodeURIComponent(farmId)}`, { timeoutMs }),
+  getWeather: (farmId: string, timeoutMs?: number) => request<WeatherForecast>(`/api/v1/weather/${encodeURIComponent(farmId)}?location_live=true`, { timeoutMs }),
   getMarkets: (farmId: string, timeoutMs?: number) => request<Markets>(`/api/v1/markets/${encodeURIComponent(farmId)}`, { timeoutMs }),
-  optimize: (body: OptimizeRequest, timeoutMs?: number) => request<OptimizationResult>("/api/v1/optimize", { method: "POST", body: JSON.stringify(body), timeoutMs }),
-  simulate: (body: SimulateRequest, timeoutMs?: number) => request<Simulation>("/api/v1/simulate", { method: "POST", body: JSON.stringify(body), timeoutMs }),
-  replan: (body: ReplanRequest, timeoutMs?: number) => request<OptimizationResult>("/api/v1/crisis/replan", { method: "POST", body: JSON.stringify(body), timeoutMs }),
-  getPlan: (planId: string, timeoutMs?: number) => request<HarvestPlan>(`/api/v1/plans/${encodeURIComponent(planId)}`, { timeoutMs }),
-  approvePlan: (planId: string, farmId: string, timeoutMs?: number) => request<HarvestPlan>(`/api/v1/plans/${encodeURIComponent(planId)}/approve`, { method: "POST", body: JSON.stringify({ farm_id: farmId }), timeoutMs }),
+  optimize: (body: OptimizeRequest, timeoutMs = 45000) => request<OptimizationResult>("/api/v1/optimize", write("POST", body, timeoutMs)),
+  simulate: (body: SimulateRequest, timeoutMs = 60000) => request<Simulation>("/api/v1/simulate", write("POST", body, timeoutMs)),
 }
 export interface FarmService {
   preview(): Promise<Farm>
@@ -95,12 +116,11 @@ export interface FarmService {
   intelligence(): Promise<{ plan: components["schemas"]["HarvestPlan"]; result: components["schemas"]["OptimizationResult"]; weather: components["schemas"]["WeatherForecast"]; markets: components["schemas"]["Markets"] }>
 }
 const key = "harvestclock.frontend.v1"
-const DEMO_FARM_ID = "wb-01"
-const DEMO_PLAN_ID = "plan-1"
 const clone = <T,>(value: T): T => structuredClone(value)
+// Replace this adapter with HTTP calls when farm CRUD is available.
 // Area is local metadata, deliberately excluded from the shared Farm DTO.
 export const api: FarmService = {
-  async preview() { return liveApi.getFarm(DEMO_FARM_ID) },
+  async preview() { return clone(farmFixture as Farm) },
   async load() {
     const raw = localStorage.getItem(key)
     if (!raw) return null
@@ -115,26 +135,10 @@ export const api: FarmService = {
     return clone(snapshot)
   },
   async demo() {
-    const farm = await liveApi.getFarm(DEMO_FARM_ID)
-    return this.save({ farm, areaHa: null, pristine: true })
+    return this.save({ farm: clone(farmFixture as Farm), areaHa: null, pristine: true })
   },
   async intelligence() {
-    const [weather, markets, plan] = await Promise.all([
-      liveApi.getWeather(DEMO_FARM_ID),
-      liveApi.getMarkets(DEMO_FARM_ID),
-      liveApi.getPlan(DEMO_PLAN_ID),
-    ])
-    const result: OptimizationResult = {
-      plan,
-      explanation: {
-        generator: "demo",
-        summary: "Seeded demonstration harvest plan loaded from the backend repository.",
-        reasons: [`Plan ${plan.id} covers ${plan.allocations.length} harvest-to-market allocations.`],
-        assumptions: ["Demo weather and market fixtures are served by the backend."],
-      },
-      warnings: [],
-    }
-    return { plan, result, weather, markets }
+    return clone({ plan: planFixture.plan, result: planFixture, weather: weatherFixture, markets: marketFixture }) as Awaited<ReturnType<FarmService["intelligence"]>>
   },
 }
 export const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100)
