@@ -194,7 +194,7 @@ def _default_http_get(url: str, params: Mapping[str, Any], timeout_seconds: floa
     """Perform an HTTP GET returning (status_code, parsed_json_or_text)."""
     if httpx is not None:
         try:
-            with httpx.Client(timeout=timeout_seconds) as client:
+            with httpx.Client(timeout=timeout_seconds, headers={"User-Agent": "Mozilla/5.0"}) as client:
                 response = client.get(url, params=params)
                 try:
                     payload = response.json()
