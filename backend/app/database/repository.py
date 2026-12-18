@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 
 from pydantic import BaseModel
 
@@ -188,8 +188,103 @@ class FarmRepository:
         approved = plan.model_copy(update={"status": "approved"})
         with self.store.transaction():
             self.store.put("plan", plan.farm_id, plan.id, dumps(approved), 0, overwrite=True)
+            meta_raw = self.store.get("plan_meta", plan.farm_id, plan.id)
+            if meta_raw is not None:
+                meta = json.loads(meta_raw)
+                meta["status"] = "approved"
+                meta["plan"] = approved.model_dump(mode="json")
+                self.store.put("plan_meta", plan.farm_id, plan.id, dump(meta), 0, overwrite=True)
         log_event("plan.approved", plan_id=plan.id, farm_id=farm_id)
         return approved
+
+    def save_plan_record(self, record: dict) -> dict:
+        farm_id = str(record["farm_id"])
+        plan_id = str(record["plan_id"])
+        with self.store.transaction():
+            self.store.put("plan_meta", farm_id, plan_id, dump(record), 0, overwrite=False)
+        return record
+
+    def _synthesize_plan_record(self, plan: dto.HarvestPlan, farm: dto.Farm) -> dict:
+        days = sorted({a.harvest_day for a in plan.allocations} | {a.sale_day for a in plan.allocations})
+        as_of = days[0].isoformat() if days else ""
+        through = days[-1].isoformat() if days else ""
+        return {
+            "plan_id": plan.id,
+            "farm_id": plan.farm_id,
+            "name": f"Plan {plan.id}",
+            "created_at": datetime.now(timezone.utc).isoformat() if plan.source != "demo" else "2026-12-17T00:00:00+00:00",
+            "as_of": as_of,
+            "through": through,
+            "status": plan.status,
+            "source": plan.source,
+            "is_farmer_saved": plan.source != "demo",
+            "strategy": "custom",
+            "input_fingerprint": "",
+            "output_fingerprint": "",
+            "crop_count": len(farm.crops),
+            "crops": [c.model_dump(mode="json") for c in farm.crops],
+            "resources": farm.resources.model_dump(mode="json"),
+            "operating_budget_paise": farm.resources.operating_budget_paise,
+            "totals": plan.totals.model_dump(mode="json"),
+            "plan": plan.model_dump(mode="json"),
+            "explanation": {
+                "summary": "Saved harvest plan.",
+                "reasons": [f"Plan {plan.id} has {len(plan.allocations)} scheduled allocation(s)."],
+                "assumptions": [],
+                "generator": "demo" if plan.source == "demo" else "rules",
+            },
+            "warnings": [],
+        }
+
+    def get_plan_record(self, plan_id: str, farm_id: str | None = None) -> dict:
+        plan = self.get_plan(plan_id)
+        if farm_id is not None and plan.farm_id != farm_id:
+            raise Conflict("Plan belongs to another farm")
+        meta_raw = self.store.get("plan_meta", plan.farm_id, plan.id)
+        if meta_raw is not None:
+            record = json.loads(meta_raw)
+            record["status"] = plan.status
+            record["plan"] = plan.model_dump(mode="json")
+            return record
+        farm = self.get_farm(plan.farm_id)
+        return self._synthesize_plan_record(plan, farm)
+
+    def list_plan_records(self, farm_id: str, *, include_demo_seed: bool = False) -> list[dict]:
+        farm = self.get_farm(farm_id)
+        by_id: dict[str, dict] = {}
+        for _, entity_id, payload in self.store.list("plan_meta", farm_id):
+            record = json.loads(payload)
+            record.setdefault("is_farmer_saved", True)
+            by_id[entity_id] = record
+        for _, entity_id, payload in self.store.list("plan", farm_id):
+            plan = dto.HarvestPlan.model_validate_json(payload)
+            if entity_id in by_id:
+                by_id[entity_id]["status"] = plan.status
+                by_id[entity_id]["plan"] = plan.model_dump(mode="json")
+            elif include_demo_seed or plan.source != "demo":
+                by_id[entity_id] = self._synthesize_plan_record(plan, farm)
+        records = [
+            r for r in by_id.values()
+            if include_demo_seed or r.get("is_farmer_saved", True)
+        ]
+        records.sort(key=lambda r: (str(r.get("created_at", "")), str(r.get("plan_id", ""))), reverse=True)
+        return records
+
+    def find_equivalent_plan_record(
+        self,
+        farm_id: str,
+        input_fingerprint: str,
+        output_fingerprint: str,
+    ) -> dict | None:
+        if not input_fingerprint or not output_fingerprint:
+            return None
+        for record in self.list_plan_records(farm_id, include_demo_seed=False):
+            if (
+                record.get("input_fingerprint") == input_fingerprint
+                and record.get("output_fingerprint") == output_fingerprint
+            ):
+                return record
+        return None
 
     def get_simulation(self, request: dto.SimulateRequest) -> dto.Simulation:
         found = self.store.find("simulation", simulation_key(request))

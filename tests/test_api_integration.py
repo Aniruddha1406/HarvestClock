@@ -531,3 +531,148 @@ def test_demo_routes_and_replan_flow(client: TestClient):
     assert new_plan["id"] != plan_id
     assert client.get(f"/api/v1/plans/{new_plan['id']}").status_code == 200
 
+
+
+def test_multiple_plan_generation_listing_retrieval_and_ownership(client: TestClient):
+    from backend.app.database.factory import reset_repository
+
+    farm_id, _ = _create_live_farm(client, with_crops=True)
+    today = now_ist().date()
+    tomorrow = today + timedelta(days=1)
+    _seed_live_providers(today, tomorrow)
+
+    # Generate two independent plans for the same farm
+    first_res = client.post(
+        "/api/v1/optimize",
+        json={"farm_id": farm_id, "as_of": today.isoformat(), "through": tomorrow.isoformat()},
+    )
+    assert first_res.status_code == 200
+    first_plan_id = first_res.json()["plan"]["id"]
+
+    second_res = client.post(
+        "/api/v1/optimize",
+        json={"farm_id": farm_id, "as_of": today.isoformat(), "through": tomorrow.isoformat()},
+    )
+    assert second_res.status_code == 200
+    second_plan_id = second_res.json()["plan"]["id"]
+    assert first_plan_id != second_plan_id
+
+    # Approve only the first plan; second plan remains draft
+    approve_res = client.post(f"/api/v1/plans/{first_plan_id}/approve", json={"farm_id": farm_id})
+    assert approve_res.status_code == 200
+    assert approve_res.json()["status"] == "approved"
+
+    # List plans newest first via /api/plans and /api/v1/plans
+    list_res = client.get(f"/api/plans?farm_id={farm_id}")
+    assert list_res.status_code == 200
+    v1_list_res = client.get(f"/api/v1/plans?farm_id={farm_id}")
+    assert v1_list_res.status_code == 200
+    assert list_res.json() == v1_list_res.json()
+
+    plans = list_res.json()["plans"]
+    assert [p["plan_id"] for p in plans] == [second_plan_id, first_plan_id]
+    assert plans[0]["status"] == "draft"
+    assert plans[1]["status"] == "approved"
+    assert plans[0]["crop_count"] == 2
+    assert plans[0]["operating_budget_paise"] == 2000000
+    assert plans[0]["created_at"]
+    assert len(plans[0]["crops"]) == 2
+    assert plans[0]["explanation"]["summary"]
+
+    # Ownership validation
+    assert client.get(f"/api/plans/{first_plan_id}?farm_id=wb-01").status_code == 409
+    assert client.get(f"/api/v1/plans/{first_plan_id}?farm_id=wb-01").status_code == 409
+    assert client.get("/api/plans?farm_id=missing-farm-404").status_code == 404
+
+    # Simulate backend restart by resetting repository singleton and retrieving persisted plan
+    reset_repository()
+    detail_res = client.get(f"/api/plans/{first_plan_id}?farm_id={farm_id}")
+    assert detail_res.status_code == 200
+    detail = detail_res.json()
+    assert detail["plan_id"] == first_plan_id
+    assert detail["status"] == "approved"
+    assert detail["plan"]["id"] == first_plan_id
+    assert detail["resources"]["workers"] == 6
+
+
+def test_demo_history_separation_and_duplicate_plan_detection(client: TestClient):
+    from backend.app.database.factory import reset_repository
+
+    # Seeded demo farm (wb-01) must NOT pollute personal saved plan history with default demo plan-1
+    demo_list = client.get("/api/plans?farm_id=wb-01")
+    assert demo_list.status_code == 200
+    assert demo_list.json()["plans"] == []
+    # Seeded demo plan-1 itself remains directly retrievable by ID
+    assert client.get("/api/v1/plans/plan-1").status_code == 200
+
+    # New live farm starts with empty personal history
+    farm_id, crops = _create_live_farm(client, with_crops=True)
+    tomato_id = next(c["id"] for c in crops if c["name"] == "Tomato")
+    today = now_ist().date()
+    tomorrow = today + timedelta(days=1)
+    _seed_live_providers(today, tomorrow)
+
+    assert client.get(f"/api/plans?farm_id={farm_id}").json()["plans"] == []
+
+    # Generate first plan via /api/plans/generate
+    gen1 = client.post(
+        "/api/plans/generate",
+        json={
+            "farm_id": farm_id,
+            "as_of": today.isoformat(),
+            "through": tomorrow.isoformat(),
+            "strategy": "best_winter",
+        },
+    )
+    assert gen1.status_code == 200
+    body1 = gen1.json()
+    assert body1["duplicate"] is False
+    plan1_id = body1["saved_plan"]["plan_id"]
+    assert body1["saved_plan"]["name"] == "Best Winter Plan"
+
+    # Generating an identical plan detects the duplicate instead of creating a misleading copy
+    gen_dup = client.post(
+        "/api/plans/generate",
+        json={
+            "farm_id": farm_id,
+            "as_of": today.isoformat(),
+            "through": tomorrow.isoformat(),
+            "strategy": "best_winter",
+        },
+    )
+    assert gen_dup.status_code == 200
+    dup_body = gen_dup.json()
+    assert dup_body["duplicate"] is True
+    assert dup_body["existing_plan"]["plan_id"] == plan1_id
+    assert len(client.get(f"/api/plans?farm_id={farm_id}").json()["plans"]) == 1
+
+    # Generating a genuinely different plan (subset crop + custom name) preserves both
+    gen2 = client.post(
+        "/api/plans/generate",
+        json={
+            "farm_id": farm_id,
+            "as_of": today.isoformat(),
+            "through": tomorrow.isoformat(),
+            "name": "Tomato Only Strategy",
+            "strategy": "low_budget",
+            "crop_ids": [tomato_id],
+            "workers": 3,
+            "operating_budget_paise": 1000000,
+        },
+    )
+    assert gen2.status_code == 200
+    body2 = gen2.json()
+    assert body2["duplicate"] is False
+    plan2_id = body2["saved_plan"]["plan_id"]
+    assert plan2_id != plan1_id
+    assert body2["saved_plan"]["crop_count"] == 1
+    assert body2["saved_plan"]["operating_budget_paise"] == 1000000
+
+    # Approve plan1 and verify persistence across repository reset
+    assert client.post(f"/api/v1/plans/{plan1_id}/approve", json={"farm_id": farm_id}).status_code == 200
+    reset_repository()
+
+    history = client.get(f"/api/plans?farm_id={farm_id}").json()["plans"]
+    assert [p["plan_id"] for p in history] == [plan2_id, plan1_id]
+    assert history[0]["status"] == "draft"
+    assert history[1]["status"] == "approved"

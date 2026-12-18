@@ -1,4 +1,9 @@
+from datetime import date, datetime, timezone
+import hashlib
+import json
+
 from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, Field
 
 from ..database.errors import Conflict, NotFound
 from ..database.factory import get_repository
@@ -204,6 +209,104 @@ def _resolve_markets_for_planning(
     return repo.get_markets(farm.id), None
 
 
+def _plan_fingerprints(
+    *,
+    farm: dto.Farm,
+    result: dto.OptimizationResult,
+    as_of: date,
+    through: date,
+) -> tuple[str, str]:
+    input_payload = {
+        "farm_id": farm.id,
+        "as_of": as_of.isoformat(),
+        "through": through.isoformat(),
+        "crops": sorted(
+            [c.model_dump(mode="json") for c in farm.crops],
+            key=lambda item: str(item["id"]),
+        ),
+        "resources": farm.resources.model_dump(mode="json"),
+    }
+    output_payload = {
+        "totals": result.plan.totals.model_dump(mode="json"),
+        "allocations": sorted(
+            [a.model_dump(mode="json") for a in result.plan.allocations],
+            key=lambda item: (
+                str(item["crop_id"]),
+                str(item["market_id"]),
+                str(item["harvest_day"]),
+                str(item["sale_day"]),
+                int(item["quantity_kg"]),
+            ),
+        ),
+    }
+    in_hash = hashlib.sha256(
+        json.dumps(input_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    out_hash = hashlib.sha256(
+        json.dumps(output_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return in_hash, out_hash
+
+
+def _build_plan_record(
+    *,
+    farm: dto.Farm,
+    result: dto.OptimizationResult,
+    as_of: date,
+    through: date,
+    name: str,
+    strategy: str = "custom",
+) -> dict:
+    plan = result.plan
+    in_hash, out_hash = _plan_fingerprints(farm=farm, result=result, as_of=as_of, through=through)
+    return {
+        "plan_id": plan.id,
+        "farm_id": farm.id,
+        "name": name,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "as_of": as_of.isoformat(),
+        "through": through.isoformat(),
+        "status": plan.status,
+        "source": plan.source,
+        "is_farmer_saved": True,
+        "strategy": strategy,
+        "input_fingerprint": in_hash,
+        "output_fingerprint": out_hash,
+        "crop_count": len(farm.crops),
+        "crops": [c.model_dump(mode="json") for c in farm.crops],
+        "resources": farm.resources.model_dump(mode="json"),
+        "operating_budget_paise": farm.resources.operating_budget_paise,
+        "totals": plan.totals.model_dump(mode="json"),
+        "plan": plan.model_dump(mode="json"),
+        "explanation": result.explanation.model_dump(mode="json"),
+        "warnings": list(result.warnings),
+    }
+
+
+STRATEGY_NAMES = {
+    "best_winter": "Best Winter Plan",
+    "low_budget": "Low Budget Winter Plan",
+    "max_profit": "Maximum Profit Plan",
+    "early_harvest": "Early Harvest Strategy",
+    "low_resource": "Low Resource Plan",
+    "weather_safe": "Weather-Safe Plan",
+    "balanced": "Balanced Harvest Plan",
+}
+
+
+class GeneratePlanRequest(BaseModel):
+    farm_id: dto.Id
+    as_of: date
+    through: date
+    name: str | None = Field(default=None, max_length=120)
+    strategy: str = Field(default="custom", max_length=40)
+    crop_ids: list[dto.Id] | None = None
+    workers: int | None = Field(default=None, ge=0)
+    truck_kg_per_day: int | None = Field(default=None, ge=0)
+    storage_capacity_kg: int | None = Field(default=None, ge=0)
+    operating_budget_paise: int | None = Field(default=None, ge=0)
+
+
 @pending.post("/optimize", operation_id="optimize")
 def optimize(
     body: dto.OptimizeRequest,
@@ -222,6 +325,15 @@ def optimize(
         else:
             result = optimizer.optimize(body, farm, markets)
         repo.insert_plan(result.plan)
+        repo.save_plan_record(
+            _build_plan_record(
+                farm=farm,
+                result=result,
+                as_of=body.as_of,
+                through=body.through,
+                name=f"Harvest Plan ({body.as_of.isoformat()} to {body.through.isoformat()})",
+            )
+        )
         return result
 
     return _call(run)
@@ -269,14 +381,127 @@ def replan(
         if result.plan.id == current.id:
             raise Conflict("Replan must create a new plan id")
         repo.insert_plan(result.plan)
+        repo.save_plan_record(
+            _build_plan_record(
+                farm=farm,
+                result=result,
+                as_of=body.as_of,
+                through=body.through,
+                name=f"Crisis Replan ({body.event.kind.replace('_', ' ')})",
+            )
+        )
         return result
 
     return _call(run)
 
 
+@pending.post("/plans/generate", include_in_schema=False)
+def generate_plan(body: GeneratePlanRequest, repo: FarmRepository = Depends(get_repository)) -> dict:
+    optimizer = current_optimizer()
+    if optimizer is None:
+        raise HTTPException(501, "Contract only")
+    if body.through < body.as_of:
+        raise HTTPException(422, "Reversed planning horizon: through must be on or after as_of.")
+
+    def run() -> dict:
+        base_farm = repo.get_farm(body.farm_id)
+        working_farm = base_farm.model_copy(deep=True)
+        if body.crop_ids is not None:
+            selected_ids = set(body.crop_ids)
+            working_farm.crops = [c for c in working_farm.crops if c.id in selected_ids]
+            if not working_farm.crops:
+                raise HTTPException(422, "Select at least one crop to generate a harvest plan.")
+        if body.workers is not None:
+            working_farm.resources.workers = body.workers
+        if body.truck_kg_per_day is not None:
+            working_farm.resources.truck_kg_per_day = body.truck_kg_per_day
+        if body.storage_capacity_kg is not None:
+            working_farm.resources.storage.capacity_kg = body.storage_capacity_kg
+        if body.operating_budget_paise is not None:
+            working_farm.resources.operating_budget_paise = body.operating_budget_paise
+
+        opt_req = dto.OptimizeRequest(farm_id=body.farm_id, as_of=body.as_of, through=body.through)
+        markets, market_report = _resolve_markets_for_planning(working_farm, body.as_of, repo)
+        if isinstance(optimizer, IntegratedOptimizer):
+            result = optimizer.optimize(opt_req, working_farm, markets, market_report=market_report)
+        else:
+            result = optimizer.optimize(opt_req, working_farm, markets)
+
+        in_hash, out_hash = _plan_fingerprints(
+            farm=working_farm,
+            result=result,
+            as_of=body.as_of,
+            through=body.through,
+        )
+        existing = repo.find_equivalent_plan_record(body.farm_id, in_hash, out_hash)
+        if existing is not None:
+            return {
+                "duplicate": True,
+                "existing_plan": existing,
+                "result": {
+                    "plan": existing["plan"],
+                    "explanation": existing["explanation"],
+                    "warnings": existing["warnings"],
+                },
+                "message": (
+                    f"An equivalent plan ('{existing['name']}') with identical inputs and optimizer "
+                    "results already exists in your saved plans."
+                ),
+            }
+
+        custom_name = (body.name or "").strip()
+        if not custom_name:
+            base_label = STRATEGY_NAMES.get(body.strategy, "Custom Harvest Plan")
+            existing_count = len(repo.list_plan_records(body.farm_id))
+            custom_name = f"{base_label} #{existing_count + 1}" if existing_count > 0 else base_label
+
+        repo.insert_plan(result.plan)
+        record = repo.save_plan_record(
+            _build_plan_record(
+                farm=working_farm,
+                result=result,
+                as_of=body.as_of,
+                through=body.through,
+                name=custom_name,
+                strategy=body.strategy,
+            )
+        )
+        return {
+            "duplicate": False,
+            "saved_plan": record,
+            "result": result.model_dump(mode="json"),
+        }
+
+    return _call(run)
+
+
+@pending.get("/plans", include_in_schema=False)
+def list_plans(farm_id: dto.Id, repo: FarmRepository = Depends(get_repository)) -> dict:
+    return _call(lambda: {"farm_id": farm_id, "plans": repo.list_plan_records(farm_id)})
+
+
 @pending.get("/plans/{id}", operation_id="get_plan")
-def get_plan(id: dto.Id, repo: FarmRepository = Depends(get_repository)) -> dto.HarvestPlan:
-    return _call(lambda: repo.get_plan(id))
+def get_plan(
+    id: dto.Id,
+    farm_id: dto.Id | None = None,
+    repo: FarmRepository = Depends(get_repository),
+) -> dto.HarvestPlan:
+    def run() -> dto.HarvestPlan:
+        plan = repo.get_plan(id)
+        if farm_id is not None and plan.farm_id != farm_id:
+            raise Conflict("Plan belongs to another farm")
+        return plan
+
+    return _call(run)
+
+
+@pending.get("/plans/{id}/detail", include_in_schema=False)
+def get_plan_detail(
+    id: dto.Id,
+    farm_id: dto.Id | None = None,
+    repo: FarmRepository = Depends(get_repository),
+) -> dict:
+    return _call(lambda: repo.get_plan_record(id, farm_id=farm_id))
 
 
 @pending.post("/plans/{id}/approve", operation_id="approve_plan")
