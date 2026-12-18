@@ -44,8 +44,7 @@ class BedrockConfig(BaseModel):
     @classmethod
     def from_env(cls, **overrides: Any) -> "BedrockConfig":
         """Build BedrockConfig from environment variables without storing credentials."""
-        enabled_raw = os.getenv("HARVESTCLOCK_BEDROCK_ENABLED", "").strip().lower()
-        enabled = enabled_raw in {"1", "true", "yes", "on"}
+        enabled = os.getenv("LLM_PROVIDER", "mock").strip().lower() == "bedrock"
         region = os.getenv("BEDROCK_REGION") or os.getenv("AWS_REGION") or "ap-south-1"
         model_id = os.getenv("BEDROCK_MODEL_ID") or "amazon.nova-lite-v1:0"
         timeout_raw = os.getenv("BEDROCK_TIMEOUT_SECONDS")
@@ -555,7 +554,7 @@ class BedrockExplanationClient:
             boto_cfg = BotoConfig(
                 connect_timeout=self.config.timeout_seconds,
                 read_timeout=self.config.timeout_seconds,
-                retries={"max_attempts": self.config.max_retries + 1, "mode": "standard"},
+                retries={"total_max_attempts": self.config.max_retries + 1, "mode": "standard"},
             )
             self._runtime_client = boto3.client(
                 "bedrock-runtime",

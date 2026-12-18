@@ -34,3 +34,5 @@ For the backend Playwright journey, start FastAPI with a fresh SQLite path and s
 Integration follow-up verified 80 backend tests and 10 Edge Playwright tests, including both backend journeys and the 375px visual check. Frontend lint, type checking, contract drift check, and production build passed. The live Open-Meteo request succeeded. AGMARKNET returned 503 because credentials were unavailable.
 
 Dashboard weather requests now use the saved farm coordinates with the location_live query parameter. Open-Meteo failures are shown explicitly. Locally edited demo farms need backend onboarding to use their own coordinates.
+
+A5 added the local LangGraph planning workflow, SQLite approval checkpoints, mock explanations and configurable Bedrock Converse. See docs/BEDROCK_SETUP.md for the Python interface and activation steps.
