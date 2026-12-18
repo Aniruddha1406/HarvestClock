@@ -46,10 +46,20 @@ export function MultiPlanComparison({
         record.as_of ||
         record.plan.allocations.map(a => a.harvest_day).sort()[0] ||
         new Date().toISOString().slice(0, 10)
-      const days = buildCalendarDays(result, syntheticFarm, undefined, start, 14)
+      const endIso = [
+        record.through,
+        ...record.plan.allocations.map(a => a.sale_day),
+      ]
+        .filter((d): d is string => Boolean(d))
+        .sort()
+        .at(-1)
+      const spanDays = endIso
+        ? Math.max(14, Math.round((Date.parse(`${endIso}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000) + 1)
+        : 14
+      const days = buildCalendarDays(result, syntheticFarm, undefined, start, spanDays)
 
       const totalScheduledKg = record.plan.allocations.reduce((s, a) => s + a.quantity_kg, 0)
-      const totalWorkerDays = record.plan.allocations.reduce((s, a) => s + a.workers, 0)
+      const totalWorkerDays = days.reduce((s, d) => s + d.workers, 0)
       const peakWorkers = days.reduce((m, d) => Math.max(m, d.workers), 0)
       const peakTruckKg = days.reduce((m, d) => Math.max(m, d.truckKg), 0)
       const peakStorageKg = days.reduce((m, d) => Math.max(m, d.storageKg), 0)
@@ -102,6 +112,7 @@ export function MultiPlanComparison({
   const lowestLabour = summaries.reduce((best, s) => (s.totalWorkerDays < best.totalWorkerDays ? s : best), summaries[0])
 
   return (
+    <div id="hc-comparison-panel">
     <Card title={`Comparing ${plans.length} harvest plans`}>
       <div className="hc-comparison-header">
         <p className="muted">
@@ -165,12 +176,13 @@ export function MultiPlanComparison({
               <BarChart data={summaries} margin={{ top: 8, right: 12, bottom: 2, left: 0 }}>
                 <CartesianGrid stroke="#e7e8dc" strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="shortLabel" tick={{ fontSize: 11, fill: "#69766c" }} axisLine={false} tickLine={false} />
-                <YAxis width={54} tick={{ fontSize: 10, fill: "#69766c" }} axisLine={false} tickLine={false} />
+                <YAxis yAxisId="kg" width={54} tick={{ fontSize: 10, fill: "#69766c" }} axisLine={false} tickLine={false} />
+                <YAxis yAxisId="workers" orientation="right" width={36} allowDecimals={false} tick={{ fontSize: 10, fill: "#397358" }} axisLine={false} tickLine={false} />
                 <Tooltip />
                 <Legend />
-                <Bar name="Peak workers" dataKey="peakWorkers" fill="#397358" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                <Bar name="Peak truck (kg)" dataKey="peakTruckKg" fill="#d19435" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                <Bar name="Peak storage (kg)" dataKey="peakStorageKg" fill="#5b90a1" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar yAxisId="workers" name="Peak workers" dataKey="peakWorkers" fill="#397358" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar yAxisId="kg" name="Peak truck (kg)" dataKey="peakTruckKg" fill="#d19435" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar yAxisId="kg" name="Peak storage (kg)" dataKey="peakStorageKg" fill="#5b90a1" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -224,7 +236,7 @@ export function MultiPlanComparison({
               ))}
             </tr>
             <tr>
-              <td><strong>Crop combination ({summaries[0]?.record.crop_count} lots)</strong></td>
+              <td><strong>Crop combination</strong></td>
               {summaries.map(s => (
                 <td key={s.record.plan_id}>
                   {s.record.crop_count} crops ({s.totalScheduledKg.toLocaleString("en-IN")} kg scheduled)
@@ -268,5 +280,6 @@ export function MultiPlanComparison({
         </table>
       </div>
     </Card>
+    </div>
   )
 }

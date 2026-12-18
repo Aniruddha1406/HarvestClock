@@ -30,6 +30,8 @@ export function SavedPlansPanel({
   onRetrievePlan,
   onApproveActivePlan,
   onComparePlans,
+  onClearCompare,
+  onPlansLoaded,
 }: {
   farmId: string
   activePlanId: string | null
@@ -41,6 +43,8 @@ export function SavedPlansPanel({
   onRetrievePlan: (record: SavedPlanRecord) => void
   onApproveActivePlan: (planId: string) => Promise<void>
   onComparePlans: () => void
+  onClearCompare?: () => void
+  onPlansLoaded?: (plans: SavedPlanRecord[]) => void
 }) {
   const [plans, setPlans] = useState<SavedPlanRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -56,6 +60,7 @@ export function SavedPlansPanel({
     try {
       const res = await liveApi.listPlans(farmId)
       setPlans(res.plans)
+      onPlansLoaded?.(res.plans)
       setSelectedId(prev =>
         prev && res.plans.some(p => p.plan_id === prev)
           ? prev
@@ -68,7 +73,7 @@ export function SavedPlansPanel({
     } finally {
       setLoading(false)
     }
-  }, [farmId, activePlanId])
+  }, [farmId, activePlanId, onPlansLoaded])
 
   useEffect(() => {
     let active = true
@@ -78,6 +83,7 @@ export function SavedPlansPanel({
         if (!active) return
         setError("")
         setPlans(res.plans)
+        onPlansLoaded?.(res.plans)
         setSelectedId(prev =>
           prev && res.plans.some(p => p.plan_id === prev)
             ? prev
@@ -96,7 +102,7 @@ export function SavedPlansPanel({
     return () => {
       active = false
     }
-  }, [farmId, activePlanId, refreshTrigger])
+  }, [farmId, activePlanId, refreshTrigger, onPlansLoaded])
 
   const filteredPlans = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -217,6 +223,11 @@ export function SavedPlansPanel({
             <GitCompareArrows size={15} />
             Compare selected ({compareIds.length}/3)
           </Button>
+          {compareIds.length > 0 && onClearCompare && (
+            <Button type="button" variant="ghost" onClick={onClearCompare}>
+              Clear compare
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
