@@ -1,7 +1,16 @@
 import { useId, useState } from "react"
 import { motion, useReducedMotion } from "framer-motion"
-import { buildPlots, plotDate, statuses, type FarmDigitalTwinProps } from "./plot-state"
+import { AlertTriangle, ArrowRightLeft, Snowflake } from "lucide-react"
+import { buildPlots, plotDate, statuses, type FarmDigitalTwinProps, type ScheduleChangeKind } from "./plot-state"
 import "./farm-digital-twin.css"
+
+const changeLabels: Record<ScheduleChangeKind, string> = {
+  moved: "Schedule moved",
+  reduced: "Volume reduced",
+  added: "Schedule added",
+  cancelled: "Schedule cancelled",
+  unchanged: "Unchanged",
+}
 
 const number = new Intl.NumberFormat("en-IN")
 
@@ -44,7 +53,8 @@ export function FarmDigitalTwin(props: FarmDigitalTwinProps) {
             {Object.entries(statuses).map(([status, label]) => (
               <li key={status} data-status={status}><span className="farm-map-swatch" aria-hidden="true"/>{label}</li>
             ))}
-            <li><span className="farm-map-swatch farm-map-simulated" aria-hidden="true"/>Simulated weather risk</li>
+            <li><span className="farm-map-swatch farm-map-simulated" aria-hidden="true"/><Snowflake size={12} aria-hidden="true"/>Simulated weather risk</li>
+            <li><span className="farm-map-swatch farm-map-crisis" aria-hidden="true"/><AlertTriangle size={12} aria-hidden="true"/>Crisis affected</li>
           </ul>
           <ul className="farm-map-plots" aria-label={farm?.name + " crop plots"}>
             {plots.map((plot, index) => {
@@ -54,20 +64,31 @@ export function FarmDigitalTwin(props: FarmDigitalTwinProps) {
                 <li key={crop.id}>
                   <motion.button
                     type="button"
-                    className="farm-map-plot"
+                    className={"farm-map-plot" + (plot.crisisAffected ? " is-crisis-affected" : "")}
                     data-status={plot.status}
-                    aria-label={`Plot ${index + 1} · ${crop.name} · ${statuses[plot.status]}${plot.simulatedWeather ? " · simulated weather risk" : ""}`}
+                    data-crisis={plot.crisisAffected ? "true" : undefined}
+                    aria-label={`Plot ${index + 1} · ${crop.name} · ${statuses[plot.status]}${plot.crisisAffected ? " · crisis affected" : ""}${plot.scheduleChange ? ` · ${changeLabels[plot.scheduleChange]}` : ""}${plot.simulatedWeather ? " · simulated weather risk" : ""}`}
                     aria-expanded={active}
                     aria-controls={details}
                     onClick={() => setSelection(active || !farm ? null : { farmId: farm.id, cropId: crop.id })}
                     whileHover={reduced ? undefined : { y: -2 }}
                     whileTap={reduced ? undefined : { scale: 0.98 }}
-                    transition={{ duration: 0.16 }}
+                    transition={reduced ? { duration: 0 } : { duration: 0.16 }}
                   >
                     <PlotTerrain variant={index}/>
                     <span className="farm-map-plot-name">{crop.name}</span>
                     <span className="farm-map-plot-status">{statuses[plot.status]}</span>
-                    {plot.simulatedWeather && <span className="farm-map-simulation-label">Simulated weather risk</span>}
+                    {plot.crisisAffected && (
+                      <span className="farm-map-crisis-label">
+                        <AlertTriangle size={12} aria-hidden="true"/> Crisis affected
+                      </span>
+                    )}
+                    {plot.scheduleChange && plot.scheduleChange !== "unchanged" && (
+                      <span className="farm-map-change-label" data-change={plot.scheduleChange}>
+                        <ArrowRightLeft size={12} aria-hidden="true"/> {changeLabels[plot.scheduleChange]}
+                      </span>
+                    )}
+                    {plot.simulatedWeather && <span className="farm-map-simulation-label"><Snowflake size={12} aria-hidden="true"/> Simulated weather risk</span>}
                     {plot.demo && <span className="farm-map-demo">Demo data included</span>}
                     <span>Expected yield · {number.format(crop.quantity_kg)} kg</span>
                     <span>Maturity · {plot.maturity === null ? "Unmeasured" : `${number.format(plot.maturity)}%`}</span>

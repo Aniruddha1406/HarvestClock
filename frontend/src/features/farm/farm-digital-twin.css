@@ -60,6 +60,43 @@
 }
 .farm-map-plot[aria-expanded="true"] { box-shadow: inset 0 0 0 2px #173a2c; }
 .farm-map-plot:focus-visible { outline: 3px solid #173a2c; outline-offset: 2px; }
+.farm-map-plot.is-crisis-affected {
+  border: 2px dashed #8a2c17;
+  box-shadow: 0 0 0 2px rgba(138, 44, 23, 0.15);
+}
+.farm-map-crisis {
+  background: repeating-linear-gradient(45deg, #fde8e2 0 4px, #f7c7ba 4px 7px);
+  border: 1.5px dashed #8a2c17;
+}
+.farm-map-crisis-label, .farm-map-change-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: .7rem;
+}
+.farm-map-crisis-label {
+  color: #7c2d12;
+  background: #fde8e2;
+  border: 1px dashed #8a2c17;
+}
+.farm-map-change-label {
+  color: #173a2c;
+  background: #eef3ea;
+  border: 1px solid #6b8673;
+}
+.farm-map-change-label[data-change="cancelled"] {
+  color: #7c2d12;
+  background: #fdf2ef;
+  border-style: dotted;
+}
+.farm-map-simulation-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .farm-map-plot-name { font-size: .95rem; font-weight: 800; }
 .farm-map-plot-status, .farm-map-simulation-label, .farm-map-demo {
   font-weight: 700;

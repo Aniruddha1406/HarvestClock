@@ -76,3 +76,139 @@
   .hc-activity-dialog { padding:22px 17px; }
   .hc-detail-grid dd { font-size:12px; }
 }
+
+.hc-crisis-comparison {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.hc-comparison-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.hc-diff-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hc-diff-pill,
+.hc-diff-pill-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid #cdd6c7;
+}
+
+.hc-diff-moved {
+  background: #fef3c7;
+  border-style: dashed;
+  border-color: #b45309;
+  color: #78350f;
+}
+
+.hc-diff-cancelled {
+  background: #fee2e2;
+  border-style: dotted;
+  border-color: #b91c1c;
+  color: #7f1d1d;
+  text-decoration: line-through;
+}
+
+.hc-diff-added {
+  background: #dcfce7;
+  border-style: solid;
+  border-color: #15803d;
+  color: #14532d;
+}
+
+.hc-diff-completed {
+  background: #e0f2fe;
+  border-style: solid;
+  border-color: #0369a1;
+  color: #0c4a6e;
+}
+
+.hc-diff-unchanged {
+  background: #f5f5f0;
+  border-color: #cbd5c0;
+  color: #36453b;
+}
+
+.hc-side-by-side-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.hc-compare-column h3 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+
+.hc-compare-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.hc-compare-allocs {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hc-compare-alloc {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  border: 1px solid #d5ddcf;
+}
+
+.hc-diff-activity-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hc-diff-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #d5ddcf;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.hc-chart-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}

@@ -1,5 +1,6 @@
 export { HarvestCalendar } from "./HarvestCalendar"
 export { CalendarView } from "./CalendarView"
 export { CalendarCharts } from "./CalendarCharts"
+export { CrisisCalendarComparison } from "./CrisisCalendarComparison"
 export type { HarvestCalendarProps } from "./HarvestCalendar"
 export { demoCalendarData } from "./demoCalendarData"
