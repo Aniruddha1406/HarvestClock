@@ -13,6 +13,9 @@ type Props = {
   today: string
   connected: boolean
   onConnect: () => void
+  onGenerate: () => void
+  generating: boolean
+  planError: string | null
   onApproved: (result: OptimizationResult) => void
 }
 
@@ -24,7 +27,7 @@ const eventLabels = {
   heavy_rain: "Heavy rain",
 } satisfies Record<ReplanRequest["event"]["kind"], string>
 
-export function CrisisPage({ farm, result, stale, markets, today, connected, onConnect, onApproved }: Props) {
+export function CrisisPage({ farm, result, stale, markets, today, connected, onConnect, onGenerate, generating, planError, onApproved }: Props) {
   const [comparison, setComparison] = useState<{ original: OptimizationResult; revised: OptimizationResult; event: ReplanRequest["event"]; asOf: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -73,8 +76,10 @@ export function CrisisPage({ farm, result, stale, markets, today, connected, onC
     <div><p className="eyebrow">Winter readiness</p><h1>Winter Crisis</h1></div>
     {!connected ? <Card><Empty title="Open a backend workspace to replan">
       <Button onClick={onConnect}>Open backend workspace</Button>
-    </Empty></Card> : !current || stale ? <Card><Empty title="Generate a current harvest plan first">
-      <Button asChild variant="outline"><Link to="/app/dashboard">Go to dashboard</Link></Button>
+    </Empty></Card> : !current || stale ? <Card><Empty title={stale ? "Update the plan for your farm" : "Start with a harvest plan"}>
+      <p>Generate the schedule you want to test against a winter disruption.</p>
+      <Button disabled={generating} onClick={onGenerate}>{generating ? "Generating plan…" : "Generate harvest plan"}</Button>
+      {planError && <p role="alert" className="error">{planError}</p>}
     </Empty></Card> : <Card title="Model a one-day disruption">
       <form className="form-stack" onSubmit={replan}>
         <div className="form-grid">

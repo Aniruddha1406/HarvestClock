@@ -407,7 +407,8 @@ export function App() {
       <Route path="crisis" element={snapshot && <CrisisPage
         key={snapshot.farm.id} farm={snapshot.farm} result={planFeed.data} stale={planStale}
         markets={marketsFeed.data} today={today} connected={mode === "live"}
-        onConnect={() => handleModeChange("live")} onApproved={selectPlan}/>}/>
+        onConnect={() => handleModeChange("live")} onGenerate={() => void handleGeneratePlan()}
+        generating={planFeed.loading} planError={planFeed.error} onApproved={selectPlan}/>}/>
       <Route path="assistant" element={<div className="page-stack"><h1>AI Assistant</h1><Card><Empty title="Grounded answers for your farm"><p>Farm-evidence retrieval and conversational guidance are pending.</p></Empty></Card></div>}/>
     </Route>
     <Route path="*" element={<Empty title="This path is still unplanted"><Button onClick={() => navigate("/")}>Back to home</Button></Empty>}/>
