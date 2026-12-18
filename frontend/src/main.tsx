@@ -27,7 +27,7 @@ import { Workspace } from "./pages/Workspace"
 
 import { Simulator } from "./features/simulation/Simulator"
 import { CrisisPage } from "./features/crisis"
-import { Card, Empty } from "./components/shared"
+import { Empty } from "./components/shared"
 import { CalendarView } from "./features/calendar"
 import { Button } from "./components/ui/button"
 import "./index.css"
