@@ -44,7 +44,7 @@ class BedrockConfig(BaseModel):
     @classmethod
     def from_env(cls, **overrides: Any) -> "BedrockConfig":
         """Build BedrockConfig from environment variables without storing credentials."""
-        enabled = os.getenv("LLM_PROVIDER", "mock").strip().lower() == "bedrock"
+        enabled = os.getenv("LLM_PROVIDER", "mock").strip().lower() in ("bedrock", "mantle")
         region = os.getenv("BEDROCK_REGION") or os.getenv("AWS_REGION") or "ap-south-1"
         model_id = os.getenv("BEDROCK_MODEL_ID") or "amazon.nova-lite-v1:0"
         timeout_raw = os.getenv("BEDROCK_TIMEOUT_SECONDS")
@@ -565,13 +565,52 @@ class BedrockExplanationClient:
         except Exception as exc:  # noqa: BLE001 - wrap any boto3 session/credential init errors
             raise BedrockUnavailableError(f"Failed to initialize Bedrock runtime client: {exc}") from exc
 
+    def _call_mantle(self, system_prompt: str, user_prompt: str) -> str:
+        api_key = os.getenv("OPENAI_API_KEY", "").strip()
+        base_url = os.getenv("OPENAI_BASE_URL", "").strip().rstrip("/")
+        if not api_key or not base_url:
+            raise BedrockUnavailableError("OPENAI_API_KEY or OPENAI_BASE_URL is not configured for Bedrock Mantle.")
+        try:
+            import httpx
+        except ImportError as exc:
+            raise BedrockUnavailableError("httpx is not installed for Bedrock Mantle.") from exc
+
+        try:
+            response = httpx.post(
+                f"{base_url}/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}"},
+                json={
+                    "model": self.config.model_id,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    "temperature": self.config.temperature,
+                    "reasoning_effort": "low",
+                    "max_tokens": max(self.config.max_tokens, 900),
+                },
+                timeout=self.config.timeout_seconds,
+            )
+            response.raise_for_status()
+        except Exception as exc:  # noqa: BLE001
+            raise BedrockUnavailableError(f"Bedrock Mantle call failed: {exc}") from exc
+
+        try:
+            msg = response.json()["choices"][0]["message"]
+            raw_text = msg.get("content") or ""
+            if not str(raw_text).strip():
+                raise ValueError("Empty content in Mantle response")
+            return str(raw_text)
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise BedrockResponseError(f"Malformed Bedrock Mantle response envelope: {exc}") from exc
+
     def generate_explanation(self, evidence: EvidencePacket) -> v1.AIExplanation:
         """Request a grounded AIExplanation from Bedrock and strictly validate the response."""
-        client = self._get_runtime_client()
         system_prompt = (
             "You are HarvestClock's agricultural decision-support explainer. "
             "Explain only the verified facts in the JSON evidence packet. "
             "Never invent prices, weather figures, financial totals, dates, or allocations. "
+            "Only cite currency amounts or kg quantities that appear in the JSON evidence packet. "
             "Return ONLY a JSON object with keys: summary (string), reasons (non-empty list of strings), "
             "assumptions (list of strings). Preserve demo or fallback disclosures if present."
         )
@@ -580,24 +619,30 @@ class BedrockExplanationClient:
             + json.dumps(evidence.model_dump(mode="json"), ensure_ascii=False)
         )
 
-        try:
-            response = client.converse(
-                modelId=self.config.model_id,
-                system=[{"text": system_prompt}],
-                messages=[{"role": "user", "content": [{"text": user_prompt}]}],
-                inferenceConfig={
-                    "maxTokens": self.config.max_tokens,
-                    "temperature": self.config.temperature,
-                },
-            )
-        except Exception as exc:  # noqa: BLE001 - wrap boto3/network/timeout errors
-            raise BedrockUnavailableError(f"Bedrock converse call failed: {exc}") from exc
+        if self._runtime_client is None and os.getenv("OPENAI_API_KEY", "").strip() and os.getenv("OPENAI_BASE_URL", "").strip():
+            if not self.config.enabled:
+                raise BedrockUnavailableError("Amazon Bedrock integration is disabled by configuration.")
+            raw_text = self._call_mantle(system_prompt, user_prompt)
+        else:
+            client = self._get_runtime_client()
+            try:
+                response = client.converse(
+                    modelId=self.config.model_id,
+                    system=[{"text": system_prompt}],
+                    messages=[{"role": "user", "content": [{"text": user_prompt}]}],
+                    inferenceConfig={
+                        "maxTokens": self.config.max_tokens,
+                        "temperature": self.config.temperature,
+                    },
+                )
+            except Exception as exc:  # noqa: BLE001 - wrap boto3/network/timeout errors
+                raise BedrockUnavailableError(f"Bedrock converse call failed: {exc}") from exc
 
-        try:
-            content_blocks = response["output"]["message"]["content"]
-            raw_text = next(block["text"] for block in content_blocks if isinstance(block, dict) and "text" in block)
-        except (KeyError, TypeError, StopIteration) as exc:
-            raise BedrockResponseError(f"Malformed Bedrock Converse response envelope: {exc}") from exc
+            try:
+                content_blocks = response["output"]["message"]["content"]
+                raw_text = next(block["text"] for block in content_blocks if isinstance(block, dict) and "text" in block)
+            except (KeyError, TypeError, StopIteration) as exc:
+                raise BedrockResponseError(f"Malformed Bedrock Converse response envelope: {exc}") from exc
 
         try:
             parsed = json.loads(_strip_json_fences(str(raw_text)))

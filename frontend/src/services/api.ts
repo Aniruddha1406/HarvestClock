@@ -61,6 +61,17 @@ export type GeneratePlanResponse = {
   result: OptimizationResult
   message?: string
 }
+export type CarryoverRequest = {
+  farm_id: string
+  day: string
+  actual_harvest_kg: Record<string, number>
+  through?: string
+}
+export type CarryoverResponse = {
+  saved_plan: SavedPlanRecord
+  result: OptimizationResult
+  rescheduled_kg: Record<string, number>
+}
 
 export class ApiError extends Error {
   status: number
@@ -139,7 +150,7 @@ export const liveApi = {
   deleteCrop: (id: string, cropId: string) =>
     request<Farm>(farmPath(id) + "/crops/" + encodeURIComponent(cropId), { method: "DELETE" }),
   generatePlan: (body: GeneratePlanRequest, timeoutMs = 45000) =>
-    request<GeneratePlanResponse>("/api/plans/generate", write("POST", body, timeoutMs)),
+    request<GeneratePlanResponse>("/api/plans/generate?markets_live=true", write("POST", body, timeoutMs)),
   listPlans: (farmId: string) =>
     request<{ farm_id: string; plans: SavedPlanRecord[] }>(`/api/plans?farm_id=${encodeURIComponent(farmId)}`),
   getPlanDetail: (id: string, farmId?: string) => {
@@ -151,6 +162,8 @@ export const liveApi = {
     return request<HarvestPlan>(planPath(id) + query)
   },
   approvePlan: (id: string, farmId: string) => request<HarvestPlan>(planPath(id) + "/approve", write("POST", { farm_id: farmId })),
+  carryoverPlan: (id: string, body: CarryoverRequest, timeoutMs = 45000) =>
+    request<CarryoverResponse>(`/api/plans/${encodeURIComponent(id)}/carryover?markets_live=true`, write("POST", body, timeoutMs)),
   replan: (body: ReplanRequest) => request<OptimizationResult>("/api/v1/crisis/replan?markets_live=true", write("POST", body, 45000)),
   health: (timeoutMs?: number) => request<Health>("/api/v1/health", { timeoutMs }),
   getFarm: (farmId: string, timeoutMs?: number) => request<Farm>(`/api/v1/farms/${encodeURIComponent(farmId)}`, { timeoutMs }),

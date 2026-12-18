@@ -385,11 +385,13 @@ export interface components {
             /**
              * Timezone
              * @constant
+             * @enum {unknown}
              */
             timezone: "Asia/Kolkata";
             /**
              * Currency
              * @constant
+             * @enum {unknown}
              */
             currency: "INR";
             resources: components["schemas"]["Resource"];
@@ -418,11 +420,13 @@ export interface components {
             /**
              * Timezone
              * @constant
+             * @enum {unknown}
              */
             timezone: "Asia/Kolkata";
             /**
              * Currency
              * @constant
+             * @enum {unknown}
              */
             currency: "INR";
             resources: components["schemas"]["Resource"];
@@ -476,11 +480,13 @@ export interface components {
             /**
              * Status
              * @constant
+             * @enum {unknown}
              */
             status: "ok";
             /**
              * Version
              * @constant
+             * @enum {unknown}
              */
             version: "v1";
         };
@@ -1374,7 +1380,9 @@ export interface operations {
     };
     get_plan: {
         parameters: {
-            query?: never;
+            query?: {
+                farm_id?: string | null;
+            };
             header?: never;
             path: {
                 id: string;

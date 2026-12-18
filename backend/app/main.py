@@ -6,7 +6,15 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api.v1 import GeneratePlanRequest, generate_plan, get_plan_detail, list_plans, router
+from .api.v1 import (
+    CarryoverRequest,
+    GeneratePlanRequest,
+    carryover_plan,
+    generate_plan,
+    get_plan_detail,
+    list_plans,
+    router,
+)
 from .database.factory import get_repository
 from .database.repository import FarmRepository
 from .models import v1 as dto
@@ -40,8 +48,7 @@ def _match_frozen_literals(node: object) -> None:
     if isinstance(node, dict):
         if "const" in node:
             node.pop("type", None)
-            if node.get("enum") == [node["const"]]:
-                node.pop("enum", None)
+            node.setdefault("enum", [node["const"]])
         for value in node.values():
             _match_frozen_literals(value)
     elif isinstance(node, list):
@@ -76,9 +83,10 @@ plans_alias_router = APIRouter(prefix="/api", include_in_schema=False)
 @plans_alias_router.post("/plans/generate")
 def alias_generate_plan(
     body: GeneratePlanRequest,
+    markets_live: bool = False,
     repo: FarmRepository = Depends(get_repository),
 ) -> dict:
-    return generate_plan(body=body, repo=repo)
+    return generate_plan(body=body, markets_live=markets_live, repo=repo)
 
 
 @plans_alias_router.get("/plans")
@@ -93,6 +101,16 @@ def alias_get_plan(
     repo: FarmRepository = Depends(get_repository),
 ) -> dict:
     return get_plan_detail(id=plan_id, farm_id=farm_id, repo=repo)
+
+
+@plans_alias_router.post("/plans/{plan_id}/carryover")
+def alias_carryover_plan(
+    plan_id: dto.Id,
+    body: CarryoverRequest,
+    markets_live: bool = False,
+    repo: FarmRepository = Depends(get_repository),
+) -> dict:
+    return carryover_plan(id=plan_id, body=body, markets_live=markets_live, repo=repo)
 
 
 app.include_router(plans_alias_router)

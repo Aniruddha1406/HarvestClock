@@ -1,6 +1,8 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
+import math
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
@@ -307,6 +309,13 @@ class GeneratePlanRequest(BaseModel):
     operating_budget_paise: int | None = Field(default=None, ge=0)
 
 
+class CarryoverRequest(BaseModel):
+    farm_id: dto.Id
+    day: date
+    actual_harvest_kg: dict[str, int]
+    through: date | None = None
+
+
 @pending.post("/optimize", operation_id="optimize")
 def optimize(
     body: dto.OptimizeRequest,
@@ -396,7 +405,11 @@ def replan(
 
 
 @pending.post("/plans/generate", include_in_schema=False)
-def generate_plan(body: GeneratePlanRequest, repo: FarmRepository = Depends(get_repository)) -> dict:
+def generate_plan(
+    body: GeneratePlanRequest,
+    markets_live: bool = False,
+    repo: FarmRepository = Depends(get_repository),
+) -> dict:
     optimizer = current_optimizer()
     if optimizer is None:
         raise HTTPException(501, "Contract only")
@@ -421,7 +434,7 @@ def generate_plan(body: GeneratePlanRequest, repo: FarmRepository = Depends(get_
             working_farm.resources.operating_budget_paise = body.operating_budget_paise
 
         opt_req = dto.OptimizeRequest(farm_id=body.farm_id, as_of=body.as_of, through=body.through)
-        markets, market_report = _resolve_markets_for_planning(working_farm, body.as_of, repo)
+        markets, market_report = _resolve_markets_for_planning(working_farm, body.as_of, repo, markets_live=markets_live)
         if isinstance(optimizer, IntegratedOptimizer):
             result = optimizer.optimize(opt_req, working_farm, markets, market_report=market_report)
         else:
@@ -511,6 +524,246 @@ def approve_plan(
     repo: FarmRepository = Depends(get_repository),
 ) -> dto.HarvestPlan:
     return _call(lambda: repo.approve_plan(id, body.farm_id))
+
+
+@pending.post("/plans/{id}/carryover", include_in_schema=False)
+def carryover_plan(
+    id: dto.Id,
+    body: CarryoverRequest,
+    markets_live: bool = False,
+    repo: FarmRepository = Depends(get_repository),
+) -> dict:
+    optimizer = current_optimizer()
+    if optimizer is None:
+        raise HTTPException(501, "Contract only")
+
+    def run() -> dict:
+        current = repo.get_plan(id)
+        if current.farm_id != body.farm_id:
+            raise Conflict("Plan belongs to another farm")
+        farm = repo.get_farm(body.farm_id)
+        try:
+            saved_rec = repo.get_plan_record(id, farm_id=body.farm_id)
+            base_crops = [dto.Crop.model_validate(c) for c in saved_rec["crops"]]
+            base_resources = dto.Resource.model_validate(saved_rec["resources"])
+            base_as_of = date.fromisoformat(saved_rec["as_of"])
+            base_through = date.fromisoformat(saved_rec["through"])
+            base_name = str(saved_rec["name"])
+            base_strategy = str(saved_rec.get("strategy") or "custom")
+        except NotFound:
+            base_crops = list(farm.crops)
+            base_resources = farm.resources
+            base_as_of = min((a.harvest_day for a in current.allocations), default=body.day)
+            base_through = max((a.sale_day for a in current.allocations), default=body.day)
+            base_name = f"Plan {id[:8]}"
+            base_strategy = "custom"
+
+        working_farm = farm.model_copy(deep=True)
+        working_farm.crops = base_crops
+        working_farm.resources = base_resources
+        crops_by_id = {c.id: c for c in base_crops}
+
+        next_day = body.day + timedelta(days=1)
+        horizon_through = max(
+            body.through or base_through,
+            max((c.window_end for c in base_crops), default=next_day),
+        )
+        if next_day > horizon_through:
+            raise HTTPException(422, f"No remaining days after {body.day.isoformat()} to reschedule harvest.")
+
+        kept_allocs: list[dto.Allocation] = [
+            a for a in current.allocations if a.harvest_day < body.day
+        ]
+        day_allocs_by_crop: dict[str, list[dto.Allocation]] = {}
+        for a in current.allocations:
+            if a.harvest_day == body.day:
+                day_allocs_by_crop.setdefault(a.crop_id, []).append(a)
+
+        shortfall_notes: list[str] = []
+        for cid, allocs in day_allocs_by_crop.items():
+            planned_day_kg = sum(a.quantity_kg for a in allocs)
+            actual_day_kg = max(0, min(planned_day_kg, int(body.actual_harvest_kg.get(cid, planned_day_kg))))
+            if actual_day_kg < planned_day_kg:
+                cname = crops_by_id[cid].name if cid in crops_by_id else cid
+                shortfall_notes.append(f"{cname}: {planned_day_kg - actual_day_kg} kg uncompleted on {body.day.isoformat()}")
+            remaining_actual = actual_day_kg
+            rate = crops_by_id[cid].kg_per_worker_day if cid in crops_by_id else 1
+            for a in allocs:
+                if remaining_actual <= 0:
+                    break
+                take = min(remaining_actual, a.quantity_kg)
+                if take == a.quantity_kg:
+                    kept_allocs.append(a)
+                else:
+                    rev = (a.revenue_paise * take) // a.quantity_kg
+                    cost = (a.cost_paise * take) // a.quantity_kg
+                    workers_needed = max(1, min(a.workers, math.ceil(take / max(1, rate))))
+                    kept_allocs.append(
+                        a.model_copy(
+                            update={
+                                "quantity_kg": take,
+                                "workers": workers_needed,
+                                "revenue_paise": rev,
+                                "cost_paise": cost,
+                                "net_paise": rev - cost,
+                            }
+                        )
+                    )
+                remaining_actual -= take
+
+        completed_by_crop: dict[str, int] = {}
+        for a in kept_allocs:
+            completed_by_crop[a.crop_id] = completed_by_crop.get(a.crop_id, 0) + a.quantity_kg
+
+        remaining_crops: list[dto.Crop] = []
+        rescheduled_kg: dict[str, int] = {}
+        carry_warnings: list[str] = []
+        for crop in base_crops:
+            rem = crop.quantity_kg - completed_by_crop.get(crop.id, 0)
+            if rem <= 0:
+                continue
+            if crop.window_end < next_day:
+                carry_warnings.append(
+                    f"{crop.name}: {rem} kg remaining could not be rescheduled because its harvest window ended on {crop.window_end.isoformat()}."
+                )
+                continue
+            rescheduled_kg[crop.id] = rem
+            remaining_crops.append(
+                crop.model_copy(
+                    update={
+                        "quantity_kg": rem,
+                        "window_start": max(crop.window_start, next_day),
+                    }
+                )
+            )
+
+        future_allocs: list[dto.Allocation] = []
+        future_explanation: dto.AIExplanation | None = None
+        if remaining_crops:
+            spent_cost_paise = sum(a.cost_paise for a in kept_allocs)
+            remaining_resources = base_resources.model_copy(
+                update={
+                    "operating_budget_paise": max(0, base_resources.operating_budget_paise - spent_cost_paise)
+                }
+            )
+            daily_limits: dict[date, dict[str, int]] = {}
+            horizon_days = (horizon_through - next_day).days + 1
+            for offset in range(max(0, horizon_days)):
+                cur_day = next_day + timedelta(days=offset)
+                used_storage = sum(
+                    a.quantity_kg
+                    for a in kept_allocs
+                    if a.harvest_day <= cur_day < a.sale_day
+                )
+                used_truck = sum(
+                    a.quantity_kg
+                    for a in kept_allocs
+                    if a.sale_day == cur_day
+                )
+                if used_storage > 0 or used_truck > 0:
+                    daily_limits[cur_day] = {
+                        "storage_capacity_kg": max(0, base_resources.storage.capacity_kg - used_storage),
+                        "truck_kg_per_day": max(0, base_resources.truck_kg_per_day - used_truck),
+                    }
+
+            rem_farm = working_farm.model_copy(
+                update={"crops": remaining_crops, "resources": remaining_resources}
+            )
+            rem_req = dto.OptimizeRequest(farm_id=body.farm_id, as_of=next_day, through=horizon_through)
+            market_as_of = base_as_of if rem_farm.source == "demo" else min(base_as_of, date.today())
+            markets, market_report = _resolve_markets_for_planning(
+                rem_farm, market_as_of, repo, markets_live=markets_live
+            )
+            if isinstance(optimizer, IntegratedOptimizer):
+                markets, projected_extra = optimizer._project_live_markets(rem_farm, markets, rem_req)
+                if projected_extra:
+                    carry_warnings.append(
+                        "Latest observed market rates were extended across remaining harvest window days for rescheduling."
+                    )
+                future_res = optimizer.optimize(
+                    rem_req,
+                    rem_farm,
+                    markets,
+                    market_report=market_report,
+                    daily_resource_limits=daily_limits or None,
+                )
+            else:
+                future_res = optimizer.optimize(rem_req, rem_farm, markets)
+            future_allocs = list(future_res.plan.allocations)
+            future_explanation = future_res.explanation
+            carry_warnings.extend(future_res.warnings)
+
+        scheduled_future_by_crop: dict[str, int] = {}
+        for a in future_allocs:
+            scheduled_future_by_crop[a.crop_id] = scheduled_future_by_crop.get(a.crop_id, 0) + a.quantity_kg
+
+        actual_rescheduled_kg: dict[str, int] = {}
+        for crop in remaining_crops:
+            moved = scheduled_future_by_crop.get(crop.id, 0)
+            if moved > 0:
+                actual_rescheduled_kg[crop.id] = moved
+            unscheduled = crop.quantity_kg - moved
+            if unscheduled > 0:
+                carry_warnings.append(
+                    f"{crop.name}: {unscheduled} kg could not fit in remaining labour, transport, budget, or market demand through {crop.window_end.isoformat()}."
+                )
+
+        merged_allocs = sorted(
+            kept_allocs + future_allocs,
+            key=lambda a: (a.harvest_day, a.sale_day, a.crop_id, a.market_id),
+        )
+        total_rev = sum(a.revenue_paise for a in merged_allocs)
+        total_cost = sum(a.cost_paise for a in merged_allocs)
+        new_plan = dto.HarvestPlan(
+            id=str(uuid.uuid4()),
+            farm_id=body.farm_id,
+            status="draft",
+            allocations=merged_allocs,
+            totals=dto.Returns(
+                revenue_paise=total_rev,
+                cost_paise=total_cost,
+                net_paise=total_rev - total_cost,
+            ),
+            source=current.source,
+        )
+        reasons = list(shortfall_notes) or [f"Logged end-of-day harvest progress on {body.day.isoformat()}."]
+        if actual_rescheduled_kg:
+            summary_items = [
+                f"{crops_by_id[cid].name if cid in crops_by_id else cid} ({kg} kg)"
+                for cid, kg in actual_rescheduled_kg.items()
+            ]
+            reasons.append(f"Rescheduled remaining harvest from {next_day.isoformat()} onward: {', '.join(summary_items)}.")
+        if future_explanation and future_explanation.reasons:
+            reasons.extend(future_explanation.reasons[:2])
+
+        explanation = dto.AIExplanation(
+            summary=(
+                f"Carryover plan after {body.day.isoformat()}: completed harvests preserved and remaining quantities "
+                f"rescheduled across {next_day.isoformat()}–{horizon_through.isoformat()}."
+            ),
+            reasons=reasons,
+            assumptions=future_explanation.assumptions if future_explanation else [],
+            generator=future_explanation.generator if future_explanation else "rules",
+        )
+        result = dto.OptimizationResult(plan=new_plan, explanation=explanation, warnings=carry_warnings)
+        repo.insert_plan(new_plan)
+        record = repo.save_plan_record(
+            _build_plan_record(
+                farm=working_farm,
+                result=result,
+                as_of=base_as_of,
+                through=horizon_through,
+                name=f"{base_name} (Rescheduled after {body.day.isoformat()})",
+                strategy=base_strategy,
+            )
+        )
+        return {
+            "saved_plan": record,
+            "result": result.model_dump(mode="json"),
+            "rescheduled_kg": actual_rescheduled_kg,
+        }
+
+    return _call(run)
 
 
 @pending.post("/assistant/chat", operation_id="chat")

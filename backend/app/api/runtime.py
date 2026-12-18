@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import HTTPException
 
@@ -170,6 +170,39 @@ class IntegratedIntelligence:
             use_live=True,
             allow_fallback=force_live,
         )
+        if report.provenance.source == "live" and report.missing_crop_ids and farm.district:
+            try:
+                state_report = provider.get_markets(
+                    farm_id=farm.id,
+                    as_of=as_of or now_ist().date(),
+                    state=farm.state,
+                    district=None,
+                    crop_ids=report.missing_crop_ids,
+                    use_live=True,
+                    allow_fallback=False,
+                )
+            except MarketDataError:
+                state_report = None
+            if state_report is not None and state_report.markets.markets:
+                by_id = {m.id: m for m in report.markets.markets}
+                for mkt in state_report.markets.markets:
+                    if mkt.id in by_id:
+                        existing = by_id[mkt.id]
+                        seen = {(q.crop_id, q.day) for q in existing.quotes}
+                        merged_quotes = list(existing.quotes) + [
+                            q for q in mkt.quotes if (q.crop_id, q.day) not in seen
+                        ]
+                        by_id[mkt.id] = existing.model_copy(update={"quotes": merged_quotes})
+                    else:
+                        by_id[mkt.id] = mkt
+                found_slugs = {q.crop_id for m in by_id.values() for q in m.quotes}
+                remaining_missing = [s for s in report.missing_crop_ids if s not in found_slugs]
+                report = report.model_copy(
+                    update={
+                        "markets": report.markets.model_copy(update={"markets": list(by_id.values())}),
+                        "missing_crop_ids": remaining_missing,
+                    }
+                )
         return _remap_market_report_crops(report, slug_to_crop_ids)
 
     def explain(self, farm_id: str, message: str, language: str) -> dto.AIExplanation:
@@ -203,6 +236,38 @@ class IntegratedOptimizer:
                     penalties[(crop.id, day.day)] = 100
         return Tariff(weather_paise_per_harvested_kg=penalties)
 
+    def _project_live_markets(
+        self,
+        farm: dto.Farm,
+        markets: dto.Markets,
+        request: dto.OptimizeRequest,
+    ) -> tuple[dto.Markets, bool]:
+        projected_any = False
+        crops_by_id = {c.id: c for c in farm.crops}
+        updated_markets: list[dto.Market] = []
+        for market in markets.markets:
+            quotes = list(market.quotes)
+            existing_keys = {(q.crop_id, q.day) for q in quotes}
+            latest_by_crop: dict[str, dto.Quote] = {}
+            for q in quotes:
+                if q.crop_id in crops_by_id and q.day <= request.through:
+                    prev = latest_by_crop.get(q.crop_id)
+                    if prev is None or q.day > prev.day:
+                        latest_by_crop[q.crop_id] = q
+            for crop_id, base_quote in latest_by_crop.items():
+                crop = crops_by_id[crop_id]
+                start = max(request.as_of, crop.window_start)
+                end = min(request.through, crop.window_end)
+                cur = start
+                while cur <= end:
+                    if (crop_id, cur) not in existing_keys:
+                        quotes.append(base_quote.model_copy(update={"day": cur}))
+                        existing_keys.add((crop_id, cur))
+                        projected_any = True
+                    cur += timedelta(days=1)
+            updated_markets.append(market.model_copy(update={"quotes": quotes}))
+        return markets.model_copy(update={"markets": updated_markets}), projected_any
+
     def optimize(
         self,
         request: dto.OptimizeRequest,
@@ -210,11 +275,20 @@ class IntegratedOptimizer:
         markets: dto.Markets,
         *,
         market_report: MarketReport | None = None,
+        daily_resource_limits: dict[date, dict[str, int]] | None = None,
     ) -> dto.OptimizationResult:
         if not farm.crops:
             raise HTTPException(422, "Cannot optimize: farm has no crops configured.")
         if not markets.markets:
             raise HTTPException(422, "Cannot optimize: no market observations are available.")
+
+        warnings: list[str] = []
+        if market_report is not None and market_report.provenance.source == "live":
+            markets, projected = self._project_live_markets(farm, markets, request)
+            if projected:
+                warnings.append(
+                    "Latest observed AGMARKNET prices were projected across crop harvest windows as planning estimates."
+                )
 
         horizon_quotes = [
             q
@@ -228,11 +302,16 @@ class IntegratedOptimizer:
                 f"Cannot optimize: no market quotes available between {request.as_of.isoformat()} and {request.through.isoformat()}.",
             )
 
-        warnings: list[str] = []
         weather_report = self._optional_weather_report(farm, as_of=request.as_of, warnings=warnings)
         tariff = self._weather_tariff(farm, weather_report)
 
-        solver_result = solve(farm, markets, request, tariff=tariff)
+        solver_result = solve(
+            farm,
+            markets,
+            request,
+            tariff=tariff,
+            daily_resource_limits=daily_resource_limits,
+        )
         if solver_result.status not in ("optimal", "feasible") or solver_result.amounts_paise is None:
             raise Conflict(
                 f"Optimization {solver_result.status}: no feasible harvest plan for the given constraints and market quotes."
@@ -272,7 +351,7 @@ class IntegratedOptimizer:
         state["warnings"] = warnings
         advisor_result = self._advisor.explain(state)
         explanation = advisor_result.explanation
-        if farm.source == "demo":
+        if farm.source == "demo" and explanation.generator != "bedrock":
             explanation = explanation.model_copy(update={"generator": "demo"})
 
         return dto.OptimizationResult(
