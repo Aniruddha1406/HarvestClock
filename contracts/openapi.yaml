@@ -452,6 +452,15 @@ paths:
           type: string
           pattern: ^[a-zA-Z0-9_-]{1,64}$
           title: Id
+      - name: farm_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            pattern: ^[a-zA-Z0-9_-]{1,64}$
+          - type: 'null'
+          title: Farm Id
       responses:
         '200':
           description: Successful Response
@@ -815,9 +824,13 @@ components:
           minimum: -180.0
           title: Longitude
         timezone:
+          enum:
+          - Asia/Kolkata
           const: Asia/Kolkata
           title: Timezone
         currency:
+          enum:
+          - INR
           const: INR
           title: Currency
         resources:
@@ -880,9 +893,13 @@ components:
           minimum: -180.0
           title: Longitude
         timezone:
+          enum:
+          - Asia/Kolkata
           const: Asia/Kolkata
           title: Timezone
         currency:
+          enum:
+          - INR
           const: INR
           title: Currency
         resources:
@@ -924,6 +941,8 @@ components:
           minimum: -9007199254740991.0
           title: Net Paise
         status:
+          enum:
+          - feasible
           const: feasible
           title: Status
       additionalProperties: false
@@ -985,9 +1004,13 @@ components:
     Health:
       properties:
         status:
+          enum:
+          - ok
           const: ok
           title: Status
         version:
+          enum:
+          - v1
           const: v1
           title: Version
       additionalProperties: false
@@ -999,6 +1022,8 @@ components:
     InfeasibleStrategy:
       properties:
         status:
+          enum:
+          - infeasible
           const: infeasible
           title: Status
         reason:

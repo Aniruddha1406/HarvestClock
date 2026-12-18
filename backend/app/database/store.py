@@ -254,6 +254,8 @@ class DynamoStore:
     def _key(self, kind: str, farm_id: str, entity_id: str) -> tuple[str, str]:
         if kind == "plan":
             return f"PLAN#{entity_id}", "PLAN"
+        if kind == "plan_meta":
+            return f"FARM#{farm_id}", f"PLAN_META#{entity_id}"
         if kind == "simulation":
             return f"SIM#{entity_id}", "SIM"
         sk = {

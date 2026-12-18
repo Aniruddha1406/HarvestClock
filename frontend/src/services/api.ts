@@ -17,9 +17,50 @@ export type OptimizeRequest = components["schemas"]["OptimizeRequest"]
 export type OptimizationResult = components["schemas"]["OptimizationResult"]
 export type SimulateRequest = components["schemas"]["SimulateRequest"]
 export type Simulation = components["schemas"]["Simulation"]
+export type AIExplanation = components["schemas"]["AIExplanation"]
+export type Returns = components["schemas"]["Returns"]
 export type Health = components["schemas"]["Health"]
 export type DataMode = "demo" | "live"
 export type Snapshot = { farm: Farm; areaHa: number | null; pristine: boolean }
+export type SavedPlanRecord = {
+  plan_id: string
+  farm_id: string
+  name: string
+  created_at: string
+  as_of: string
+  through: string
+  status: HarvestPlan["status"]
+  source: HarvestPlan["source"]
+  is_farmer_saved?: boolean
+  strategy?: string
+  crop_count: number
+  crops: Crop[]
+  resources: Resource
+  operating_budget_paise: number
+  totals: Returns
+  plan: HarvestPlan
+  explanation: AIExplanation
+  warnings: string[]
+}
+export type GeneratePlanRequest = {
+  farm_id: string
+  as_of: string
+  through: string
+  name?: string
+  strategy?: string
+  crop_ids?: string[]
+  workers?: number
+  truck_kg_per_day?: number
+  storage_capacity_kg?: number
+  operating_budget_paise?: number
+}
+export type GeneratePlanResponse = {
+  duplicate: boolean
+  saved_plan?: SavedPlanRecord
+  existing_plan?: SavedPlanRecord
+  result: OptimizationResult
+  message?: string
+}
 
 export class ApiError extends Error {
   status: number
@@ -97,7 +138,18 @@ export const liveApi = {
     request<Crop>(farmPath(id) + "/crops/" + encodeURIComponent(cropId), write("PUT", body)),
   deleteCrop: (id: string, cropId: string) =>
     request<Farm>(farmPath(id) + "/crops/" + encodeURIComponent(cropId), { method: "DELETE" }),
-  getPlan: (id: string) => request<HarvestPlan>(planPath(id)),
+  generatePlan: (body: GeneratePlanRequest, timeoutMs = 45000) =>
+    request<GeneratePlanResponse>("/api/plans/generate", write("POST", body, timeoutMs)),
+  listPlans: (farmId: string) =>
+    request<{ farm_id: string; plans: SavedPlanRecord[] }>(`/api/plans?farm_id=${encodeURIComponent(farmId)}`),
+  getPlanDetail: (id: string, farmId?: string) => {
+    const query = farmId ? `?farm_id=${encodeURIComponent(farmId)}` : ""
+    return request<SavedPlanRecord>(`/api/plans/${encodeURIComponent(id)}${query}`)
+  },
+  getPlan: (id: string, farmId?: string) => {
+    const query = farmId ? `?farm_id=${encodeURIComponent(farmId)}` : ""
+    return request<HarvestPlan>(planPath(id) + query)
+  },
   approvePlan: (id: string, farmId: string) => request<HarvestPlan>(planPath(id) + "/approve", write("POST", { farm_id: farmId })),
   replan: (body: ReplanRequest) => request<OptimizationResult>("/api/v1/crisis/replan", write("POST", body, 45000)),
   health: (timeoutMs?: number) => request<Health>("/api/v1/health", { timeoutMs }),

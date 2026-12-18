@@ -425,9 +425,10 @@ export function App() {
       />}/>
       <Route path="calendar" element={snapshot && <CalendarView
         snapshot={snapshot} result={planFeed.data ?? data?.result ?? null}
+        today={today}
         stale={mode === "live" ? planStale : !snapshot.pristine}
         markets={marketsFeed.data ?? data?.markets} weather={weatherFeed.data ?? data?.weather}
-        onSelectPlan={mode === "live" ? selectPlan : undefined}/>}/>
+        onSelectPlan={selectPlan}/>}/>
       <Route path="crisis" element={snapshot && <CrisisPage
         key={snapshot.farm.id} farm={snapshot.farm} result={planFeed.data} stale={planStale}
         markets={marketsFeed.data} weather={weatherFeed.data ?? data?.weather} today={today} connected={mode === "live"}

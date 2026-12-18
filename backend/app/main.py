@@ -3,11 +3,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api.v1 import router
+from .api.v1 import GeneratePlanRequest, generate_plan, get_plan_detail, list_plans, router
 from .database.factory import get_repository
+from .database.repository import FarmRepository
+from .models import v1 as dto
 from .observability import configure_logging, log_event
 from .api.runtime import register_default_integrations
 
@@ -65,6 +67,33 @@ app.add_middleware(
     ],
 )
 app.include_router(router)
+
+plans_alias_router = APIRouter(prefix="/api", include_in_schema=False)
+
+
+@plans_alias_router.post("/plans/generate")
+def alias_generate_plan(
+    body: GeneratePlanRequest,
+    repo: FarmRepository = Depends(get_repository),
+) -> dict:
+    return generate_plan(body=body, repo=repo)
+
+
+@plans_alias_router.get("/plans")
+def alias_list_plans(farm_id: dto.Id, repo: FarmRepository = Depends(get_repository)) -> dict:
+    return list_plans(farm_id=farm_id, repo=repo)
+
+
+@plans_alias_router.get("/plans/{plan_id}")
+def alias_get_plan(
+    plan_id: dto.Id,
+    farm_id: dto.Id | None = None,
+    repo: FarmRepository = Depends(get_repository),
+) -> dict:
+    return get_plan_detail(id=plan_id, farm_id=farm_id, repo=repo)
+
+
+app.include_router(plans_alias_router)
 
 _generate_openapi = app.openapi
 
