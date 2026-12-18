@@ -315,22 +315,19 @@ export function App() {
     }
   }
 
-  async function handleApproveRevisedPlan(
+  function handleApproveRevisedPlan(
     result: OptimizationResult,
     event: ReplanRequest["event"],
   ) {
-    if (!snapshot) return
-    const approved = await liveApi.approvePlan(result.plan.id, snapshot.farm.id)
-    const approvedResult: OptimizationResult = { ...result, plan: approved }
     setPlanFeed({
-      data: approvedResult,
+      data: result,
       loading: false,
       error: null,
       unavailable: false,
       lastUpdated: nowTimeLabel(),
     })
     if (mode === "demo") {
-      setData(prev => (prev ? { ...prev, plan: approved, result: approvedResult } : prev))
+      setData(prev => (prev ? { ...prev, plan: result.plan, result } : prev))
     }
     setConfirmedCrisisEvents(prev => [...prev, event])
   }
@@ -408,7 +405,7 @@ export function App() {
         key={snapshot.farm.id} farm={snapshot.farm} result={planFeed.data} stale={planStale}
         markets={marketsFeed.data} today={today} connected={mode === "live"}
         onConnect={() => handleModeChange("live")} onGenerate={() => void handleGeneratePlan()}
-        generating={planFeed.loading} planError={planFeed.error} onApproved={selectPlan}/>}/>
+        generating={planFeed.loading} planError={planFeed.error} onApproved={handleApproveRevisedPlan}/>}/>
       <Route path="assistant" element={<div className="page-stack"><h1>AI Assistant</h1><Card><Empty title="Grounded answers for your farm"><p>Farm-evidence retrieval and conversational guidance are pending.</p></Empty></Card></div>}/>
     </Route>
     <Route path="*" element={<Empty title="This path is still unplanted"><Button onClick={() => navigate("/")}>Back to home</Button></Empty>}/>
