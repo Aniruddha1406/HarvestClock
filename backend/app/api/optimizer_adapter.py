@@ -33,17 +33,61 @@ class OptimizerService:
         if market is None:
             raise HTTPException(422, f"Cannot simulate: unknown market_id '{request.market_id}' for farm '{farm.id}'.")
 
-        projected_days = []
+        projected_days: list[str] = []
+        farmer_price_days: set = set()
+        all_crop_quotes = [q for q in market.quotes if q.crop_id == crop.id]
+        missing_date_objs = [
+            day for day in (request.as_of, request.compare_day)
+            if not any(q.day == day for q in all_crop_quotes)
+        ]
+
         if request.expected_price_paise_per_kg is not None:
             markets = markets.model_copy(deep=True)
             market = next(m for m in markets.markets if m.id == request.market_id)
-            for day in (request.as_of, request.compare_day):
-                history = [q for q in market.quotes if q.crop_id == crop.id and q.day <= day]
-                if history and not any(q.day == day for q in history):
-                    reference = max(history, key=lambda q: q.day)
-                    market.quotes.append(reference.model_copy(update={"day": day,
-                        "price_paise_per_kg": request.expected_price_paise_per_kg}))
-                    projected_days.append(f"{day}: scenario price with demand carried from {reference.day}.")
+            all_crop_quotes = [q for q in market.quotes if q.crop_id == crop.id]
+            target_days = missing_date_objs if missing_date_objs else [request.as_of, request.compare_day]
+            price_inr = request.expected_price_paise_per_kg / 100
+            for day in target_days:
+                farmer_price_days.add(day)
+                if any(q.day == day for q in all_crop_quotes):
+                    projected_days.append(
+                        f"{day}: farmer-provided price estimate (₹{price_inr:,.2f}/kg) used instead of market quote."
+                    )
+                    continue
+                history = [q for q in all_crop_quotes if q.day <= day]
+                candidates = history or all_crop_quotes
+                if candidates:
+                    reference = (
+                        max(candidates, key=lambda q: q.day)
+                        if history
+                        else min(candidates, key=lambda q: abs((q.day - day).days))
+                    )
+                    market.quotes.append(
+                        reference.model_copy(
+                            update={
+                                "day": day,
+                                "price_paise_per_kg": request.expected_price_paise_per_kg,
+                            }
+                        )
+                    )
+                    projected_days.append(
+                        f"{day}: farmer-provided price estimate (₹{price_inr:,.2f}/kg) with demand carried from {reference.day} (not live market data)."
+                    )
+                else:
+                    assumed_demand = max(crop.quantity_kg, farm.resources.truck_kg_per_day, 1000)
+                    market.quotes.append(
+                        dto.Quote(
+                            crop_id=crop.id,
+                            day=day,
+                            price_paise_per_kg=request.expected_price_paise_per_kg,
+                            demand_kg=assumed_demand,
+                        )
+                    )
+                    projected_days.append(
+                        f"{day}: farmer-provided price estimate (₹{price_inr:,.2f}/kg) used because no mandi quote was available; "
+                        f"assumed demand of {assumed_demand} kg is a planning estimate, not live market data."
+                    )
+
         missing_days = [
             day.isoformat()
             for day in (request.as_of, request.compare_day)
@@ -55,13 +99,16 @@ class OptimizerService:
         if len(missing_days) == 2:
             raise HTTPException(
                 422,
-                f"Cannot simulate: missing market quotes for crop '{request.crop_id}' "
-                f"in market '{request.market_id}' on {', '.join(missing_days)}.",
+                f"No mandi price is available for {crop.name} at {market.name} on {', '.join(missing_days)}. "
+                "Please enter an Expected mandi price (₹/kg) above to run the simulation.",
             )
 
         tariff = self._tariff(request, tariff or Tariff())
         assumptions = SimulationAssumptions(
-            prices_by_day={day: request.expected_price_paise_per_kg for day in {request.as_of, request.compare_day}}
+            prices_by_day={
+                day: request.expected_price_paise_per_kg
+                for day in farmer_price_days
+            }
             if request.expected_price_paise_per_kg is not None else {},
             workers=request.labour_availability,
             storage_paise_per_kg_night=request.storage_cost_paise_per_kg_night,

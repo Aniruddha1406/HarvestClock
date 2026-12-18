@@ -12,10 +12,18 @@ export async function runSimulation(request: SimulationRequest, signal: AbortSig
     signal,
   })
   if (!response.ok) {
+    let detail = ""
+    try {
+      const body = (await response.json()) as { detail?: unknown }
+      if (typeof body?.detail === "string") detail = body.detail
+    } catch {
+      // ignore non-JSON error bodies
+    }
+    if (detail) throw new Error(detail)
     if (response.status === 501) throw new Error("The simulation service is awaiting backend integration.")
     if (response.status === 404) throw new Error("This farm or crop is unavailable on the server. Local farm data needs to be synchronized.")
     if (response.status === 409) throw new Error("The backend could not produce this comparison within the supplied constraints.")
-    if (response.status === 422) throw new Error("The backend rejected the simulation inputs. Check the crop, market and comparison date.")
+    if (response.status === 422) throw new Error("Please check the crop, market, dates, or enter an Expected mandi price (₹/kg).")
     throw new Error("Simulation request failed. Please try again.")
   }
   const result: Simulation = await response.json()

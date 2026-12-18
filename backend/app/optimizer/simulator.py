@@ -41,22 +41,24 @@ class Comparison(Mapping[str, SolverResult]):
         returns = {}
         reasons = []
         for name, result in self.items():
+            label = {"harvest_now": "Harvest Now", "wait": "Wait", "store": "Harvest & Store"}.get(name, name)
             amounts = result.amounts_paise
             if result.status == "infeasible":
-                reason = "; ".join(result.conflicts) or "No plan satisfies the farm and market constraints."
+                reason = "; ".join(result.conflicts) or "This option does not fit your current farm or market limits."
                 returns[name] = InfeasibleStrategy(status="infeasible", reason=reason[:2000])
-                reasons.append(f"{name}: {reason}"[:2000])
+                reasons.append(f"{label}: not possible ({reason})"[:2000])
                 continue
             if result.status == "unknown":
-                raise TimeoutError(f"No solver result for {name}. Try a shorter planning horizon.")
+                raise TimeoutError(f"Simulation took too long for {label}. Try a shorter waiting period.")
             if amounts is None:
                 raise RuntimeError(f"Unexpected simulation solver status for {name}: {result.status}")
             returns[name] = FeasibleStrategy(status="feasible", revenue_paise=amounts["revenue"],
                                              cost_paise=amounts["cost"], net_paise=amounts["net"])
-            reasons.append(f"{name}: {result.status} whole-farm plan, estimated net {amounts['net']} paise.")
+            net_inr = amounts["net"] / 100
+            reasons.append(f"{label}: estimated net earnings ₹{net_inr:,.0f}.")
         return Simulation(request=self.request, source=self.source, **returns,
-                          explanation=AIExplanation(generator="rules", summary="Estimated whole-farm returns on a common planning horizon.",
-                                                    reasons=reasons, assumptions=["Prices and losses are planning inputs."] + ([f"Scenario covers {self.request.scenario_quantity_kg} kg of the selected crop; its remaining kg stay in the field beyond this scenario. Other crop lots share available resources."] if self.request.scenario_quantity_kg else [])))
+                          explanation=AIExplanation(generator="rules", summary="Comparison of Harvest Now, Wait, and Harvest & Store using your farm capacity and market prices.",
+                                                    reasons=reasons, assumptions=["Weather loss and scenario prices are planning assumptions, not guarantees."] + ([f"Testing {self.request.scenario_quantity_kg} kg of the selected crop; the remaining kg stay in the field for a later plan."] if self.request.scenario_quantity_kg else [])))
 
 
 def _changes(reference, alternative, selected):
@@ -131,15 +133,33 @@ def simulate(farm: Farm, markets: Markets, request: SimulateRequest, *,
             risks[name].append(f"Storage exposure: {nights} nights at {spoilage}% assumed loss per night.")
         reasons = []
         if not crop.window_start <= pick <= crop.window_end:
-            reasons.append(f"{pick} falls outside the selected crop's harvest window.")
-        if crop.quantity_kg > resource.workers * crop.kg_per_worker_day:
-            reasons.append(f"Available labour cannot pick {crop.quantity_kg} kg on {pick}. This lot needs {(crop.quantity_kg + crop.kg_per_worker_day - 1) // crop.kg_per_worker_day} workers at {crop.kg_per_worker_day} kg per worker; {resource.workers} available.")
+            reasons.append(
+                f"{pick} falls outside {crop.name}'s harvest window ({crop.window_start} to {crop.window_end}). "
+                "Choose dates inside this window."
+            )
+        max_pick_kg = resource.workers * crop.kg_per_worker_day
+        if crop.quantity_kg > max_pick_kg:
+            needed_workers = (crop.quantity_kg + crop.kg_per_worker_day - 1) // crop.kg_per_worker_day
+            reasons.append(
+                f"Not enough workers to pick {crop.quantity_kg} kg in one day on {pick} "
+                f"(needs {needed_workers} workers at {crop.kg_per_worker_day} kg/worker/day; {resource.workers} available). "
+                f"Try increasing available workers to {needed_workers} or testing up to {max_pick_kg} kg."
+            )
         if nights and (usable > resource.storage.capacity_kg or not resource.storage.capacity_kg):
-            reasons.append(f"Cold storage has {resource.storage.capacity_kg} kg capacity for {usable} kg.")
+            if not resource.storage.capacity_kg:
+                reasons.append(
+                    f"Cold storage has 0 kg capacity, so {usable} kg cannot be stored overnight. "
+                    "Add cold storage capacity or choose Harvest Now / Wait."
+                )
+            else:
+                reasons.append(
+                    f"Your storage can hold only {resource.storage.capacity_kg} kg (lot is {usable} kg). "
+                    "Reduce the quantity or increase storage capacity."
+                )
         if nights and crop.id in policy.storage_incompatible:
-            reasons.append("The selected crop is incompatible with cold storage.")
+            reasons.append(f"{crop.name} cannot be kept in cold storage overnight.")
         if nights >= policy.shelf_life_days.get(crop.id, nights + 1):
-            reasons.append("The selected batch expires before the sale date.")
+            reasons.append(f"{crop.name} would spoil before the sale date ({sell}). Choose an earlier comparison date.")
         storage_kg_nights = 0
         for _ in range(nights):
             storage_kg_nights += usable
@@ -147,17 +167,34 @@ def simulate(farm: Farm, markets: Markets, request: SimulateRequest, *,
         sale_quotes = [q for q in market.quotes if q.crop_id == crop.id and q.day == sell]
         demand = sum(q.demand_kg for q in sale_quotes)
         if not sale_quotes:
-            reasons.append(f"No market quote for the selected crop on {sell}.")
-        elif not usable or demand < usable:
-            reasons.append(f"Sale on {sell} requires a positive saleable lot and sufficient demand ({usable} kg saleable, {demand} kg demand).")
+            reasons.append(
+                f"No market quote for {crop.name} on {sell}. "
+                "Enter an expected market price (₹/kg) above to test this date."
+            )
+        elif not usable:
+            reasons.append(
+                f"With {loss}% harvest-day loss, 0 kg of {crop.name} remains to sell on {sell}. "
+                "Lower the expected harvest-day loss (%) to see returns."
+            )
+        elif demand < usable:
+            reasons.append(
+                f"Market demand on {sell} is {demand} kg, which is less than your {usable} kg lot. "
+                f"Try testing up to {demand} kg."
+            )
         payload = policy.payload_kg or max(1, resource.truck_kg_per_day)
         trips = (usable + payload - 1) // payload
         if usable > resource.truck_kg_per_day or (policy.max_trips_per_day is not None and trips > policy.max_trips_per_day):
-            reasons.append(f"Vehicle limits cannot dispatch {usable} kg on {sell}.")
+            reasons.append(
+                f"Truck capacity ({resource.truck_kg_per_day} kg/day) cannot carry {usable} kg on {sell}. "
+                f"Try testing up to {resource.truck_kg_per_day} kg."
+            )
         minimum_cost = (crop.quantity_kg * policy.harvest_paise_per_kg + usable * policy.transport_paise_per_kg
                         + trips * policy.dispatch_paise_per_trip + storage_kg_nights * resource.storage.cost_paise_per_kg_day)
         if minimum_cost > resource.operating_budget_paise:
-            reasons.append(f"Selected lot needs {minimum_cost} paise against a {resource.operating_budget_paise} paise budget.")
+            reasons.append(
+                f"Estimated handling and storage cost (₹{minimum_cost / 100:,.0f}) exceeds your operating budget "
+                f"(₹{resource.operating_budget_paise / 100:,.0f}). Try a smaller test quantity or lower storage cost."
+            )
         if reasons:
             results[name] = SolverResult("infeasible", 0.0, [], None, None, conflicts=reasons)
         else:
