@@ -410,6 +410,7 @@ export function App() {
             source={snapshot.farm.source}
             farmId={snapshot.farm.id}
             crops={snapshot.farm.crops}
+            resources={snapshot.farm.resources}
             markets={marketsFeed.data}
             today={today}
             onSimulate={(request: SimulateRequest) => liveApi.simulate(request)}
