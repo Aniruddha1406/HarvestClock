@@ -112,9 +112,11 @@ class OptimizerService:
             raise HTTPException(422, "No market demand is available on these planning dates. Load market data or choose dates covered by your harvest plan.")
         comparison = replan(current, farm, markets, request, Actuals(), Disruption(
             kind=kinds.get(event.kind, event.kind), severity_pct=event.unavailable_pct, day=event.day,
-            affected_crops=event.affected_crop_ids), allow_draft=True)
+            affected_crops=event.affected_crop_ids), allow_draft=True, time_limit_seconds=20)
         outcome = comparison.revised
         if outcome.net_paise is None:
+            if outcome.status == "unknown":
+                raise ValueError("Crisis replanning timed out before finding a schedule. Try a shorter planning horizon.")
             raise ValueError(f"Crisis replanning returned {outcome.status}")
         prices = {(m.id,q.crop_id,q.day): q.price_paise_per_kg for m in markets.markets for q in m.quotes}
         revenue = sum(prices[mid,cid,row.day] * kg for row in outcome.future

@@ -28,6 +28,12 @@ const eventLabels = {
   heavy_rain: "Heavy rain",
 } satisfies Record<ReplanRequest["event"]["kind"], string>
 
+function shiftIsoDate(iso: string, days: number): string {
+  const date = new Date(iso + "T00:00:00+05:30")
+  date.setDate(date.getDate() + days)
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(date)
+}
+
 const severityOptions = {
   worker_shortage: [[25, "A few workers are out"], [50, "About half the crew is out"], [100, "No workers can come"]],
   truck_loss: [[25, "Fewer loads than usual"], [50, "About half the usual loads"], [100, "No truck available"]],
@@ -43,7 +49,10 @@ export function CrisisPage({ farm, result, stale, markets, weather, today, conne
   const current = result?.plan.farm_id === farm.id ? result : null
   const dates = current?.plan.allocations.flatMap(row => [row.harvest_day, row.sale_day]).sort() ?? []
   const asOf = dates[0] && dates[0] < today ? dates[0] : today
-  const through = [today, ...dates, ...farm.crops.map(crop => crop.window_end)].sort().at(-1)!
+  const maxWindowEnd = farm.crops.reduce((latest, crop) => (crop.window_end > latest ? crop.window_end : latest), asOf)
+  const horizonCap = shiftIsoDate(asOf, 14)
+  const cappedWindowEnd = maxWindowEnd < horizonCap ? maxWindowEnd : horizonCap
+  const through = [today, ...dates, cappedWindowEnd].sort().at(-1)!
   const defaultDay = dates.find(day => day >= asOf) ?? asOf
   const [kind, setKind] = useState<ReplanRequest["event"]["kind"]>("worker_shortage")
   const [eventDay, setEventDay] = useState("")
