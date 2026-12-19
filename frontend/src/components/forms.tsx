@@ -2,7 +2,8 @@ import { useState, type ChangeEvent, type FormEvent } from "react"
 import type { Crop, Resource } from "../services/api"
 import { Field } from "./shared"
 import { Button } from "./ui/button"
-import { CropPhoto, getCustomCropPhoto, saveCustomCropPhoto } from "./visuals"
+import { CropPhoto } from "./visuals"
+import { getCustomCropPhoto, saveCustomCropPhoto } from "../services/cropPhotos"
 
 const CROP_OPTIONS = [
   "Potato", "Strawberry", "Cauliflower", "Green peas", "Carrot", "Tomato",

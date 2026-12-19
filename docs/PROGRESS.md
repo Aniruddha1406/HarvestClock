@@ -42,3 +42,28 @@ A0: Regenerated `contracts/openapi.yaml` from FastAPI after weather and market l
 Planning API now runs the LangGraph workflow and identifies the explanation provider. Crisis comparisons evaluate both schedules under one disruption. The backend simulator accepts explicit price, labour, storage and loss scenarios.
 
 Winter Crisis now offers plain-language disruption choices, allows dates through crop windows, and reports when a crop has no scheduled sales. Replanning uses the saved market snapshot when available and labels forward price and demand assumptions.
+
+A0/A1/A3/A6 added the Waste-to-Value workspace, farm-scoped journal storage and focused API coverage. The internal workspace routes leave the frozen shared contract intact. Demo journals use browser storage. Guidance is source-linked and collection examples are fictional.
+
+Waste Journal entries now let farmers save their material condition after recording a batch. The guidance refreshes after save, and the summary separately counts discarded material.
+
+Waste-to-Value includes source-attributed YouTube tutorials for dry leaves, garden trimmings and produce scraps when the recorded condition supports composting.
+\nWaste-to-Value replaces English links with Hindi video previews for supported dry leaves and produce scraps. Videos are labelled as material-level tutorials until specific crop matches can be verified.
+
+Waste-to-Value now shows multiple language-labelled video previews by material. Hindi, Bengali and English are represented where matching clips were found.
+
+Waste Journal crop selection uses the active farm crop list and offers a custom material option.
+
+The Waste Journal accepts decimal kilograms to the nearest gram and keeps totals at the same precision.
+
+Waste Journal includes a sourced compost lifecycle, eligible unsold produce market checks, and optional grounded Bedrock summaries in Backend Mode. Collection examples were removed.
+
+Waste Journal previews sale and compost portions and ranks eligible dated quotes by estimated net return with user-entered costs and spoilage. Manually entered residue offers remain separate from produce market observations.
+
+The unsold-produce split planner now displays the existing compost lifecycle and video thumbnails after the farmer confirms a suitable compost portion.
+
+Saved Waste Journal splits persist planned sale and compost quantities separately from confirmed amounts. Totals count only actuals for split batches.
+
+Waste sale comparisons use a live-only AGMARKNET route in Backend Mode, require opt-in for demonstration quotes, and show other eligible buyer offers and exclusion reasons.
+
+Frontend lint verification passed with zero warnings. Separated shared helpers from component exports and derived waste-market loading from request state. Typecheck and production build passed.

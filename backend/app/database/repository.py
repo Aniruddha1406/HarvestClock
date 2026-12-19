@@ -8,6 +8,10 @@ from datetime import date, datetime, timezone
 from pydantic import BaseModel
 
 from ..models import v1 as dto
+from ..models.waste import (
+    WasteConditionUpdate, WasteEntry, WasteEntryInput, WasteOutcomeUpdate,
+    WasteSplit, WasteSplitActuals, WasteSplitPlan,
+)
 from ..observability import log_event
 from .errors import Conflict, NotFound
 from .store import RecordStore
@@ -42,6 +46,58 @@ def simulation_key(request: dto.SimulateRequest) -> str:
 class FarmRepository:
     def __init__(self, store: RecordStore):
         self.store = store
+
+    def list_waste(self, farm_id: str) -> list[WasteEntry]:
+        self.get_farm(farm_id)
+        entries = [WasteEntry.model_validate_json(raw) for _, _, raw in self.store.list("waste", farm_id)]
+        return sorted(entries, key=lambda entry: (entry.recorded_on, entry.id), reverse=True)
+
+    def create_waste(self, farm_id: str, body: WasteEntryInput) -> WasteEntry:
+        self.get_farm(farm_id)
+        entry = WasteEntry(id=str(uuid.uuid4()), farm_id=farm_id, **body.model_dump())
+        self.store.put("waste", farm_id, entry.id, dumps(entry), 0, overwrite=False)
+        return entry
+
+    def get_waste(self, farm_id: str, entry_id: str) -> WasteEntry:
+        self.get_farm(farm_id)
+        raw = self.store.get("waste", farm_id, entry_id)
+        if raw is None:
+            raise NotFound("Waste entry was not found for this farm")
+        return WasteEntry.model_validate_json(raw)
+
+    def update_waste(
+        self, farm_id: str, entry_id: str,
+        update: WasteOutcomeUpdate | WasteConditionUpdate | WasteSplitPlan | WasteSplitActuals,
+    ) -> WasteEntry:
+        with self.store.transaction():
+            entry = self.get_waste(farm_id, entry_id)
+            values = update.model_dump()
+            if isinstance(update, WasteOutcomeUpdate) and entry.split is not None:
+                raise Conflict("Record actual quantities against the saved split.")
+            if isinstance(update, WasteSplitPlan):
+                actuals = entry.split or WasteSplitActuals(sold_kg=0, composted_kg=0)
+                planned_grams = round(update.sale_kg * 1000) + round(update.compost_kg * 1000)
+                if entry.outcome not in {"undecided", "exploring"} or entry.condition != "no_known_concerns":
+                    raise Conflict("A split requires an open batch with a checked condition.")
+                if not 0 < planned_grams <= round(entry.quantity_kg * 1000):
+                    raise Conflict("The split must fit within the recorded batch.")
+                if update.sale_kg < actuals.sold_kg or update.compost_kg < actuals.composted_kg:
+                    raise Conflict("Planned quantities cannot be smaller than confirmed quantities.")
+                if update.compost_kg and entry.category not in {"leaves", "stems", "fruit_vegetable_scraps"}:
+                    if entry.category != "unsold_produce" or not update.compost_confirmed:
+                        raise Conflict("Confirm suitable vegetable scraps before saving a compost portion.")
+                values = {"split": WasteSplit(**values, sold_kg=actuals.sold_kg, composted_kg=actuals.composted_kg),
+                          "outcome": "exploring"}
+            if isinstance(update, WasteSplitActuals):
+                split = entry.split
+                if split is None:
+                    raise Conflict("Save a split before recording actual quantities.")
+                if update.sold_kg > split.sale_kg or update.composted_kg > split.compost_kg:
+                    raise Conflict("Confirmed quantities cannot exceed their planned portions.")
+                values = {"split": split.model_copy(update=values)}
+            entry = entry.model_copy(update=values)
+            self.store.put("waste", farm_id, entry.id, dumps(entry), 0, overwrite=True)
+        return entry
 
     def create_farm(self, body: dto.FarmInput) -> dto.Farm:
         farm = dto.Farm(id=str(uuid.uuid4()), crops=[], **body.model_dump())

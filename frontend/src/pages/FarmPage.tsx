@@ -5,7 +5,7 @@ import { Card, Empty } from "../components/shared"
 import { CropPhoto, HarvestWindow, FarmTwinSlot, Reveal, RiskLabel } from "../components/visuals"
 import { CropForm, ResourceForm } from "../components/forms"
 import { FarmDigitalTwin } from "../features/farm"
-import { type Intelligence } from "./Dashboard"
+import { type Intelligence } from "../services/weatherPlaces"
 import { type Crop, type Snapshot } from "../services/api"
 
 function shiftIsoDate(iso: string, days: number): string {
