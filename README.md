@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="frontend/public/images/ritusathi-logo.jpg" alt="RituSarthi logo" width="96" />
+<img src="docs/assets/ritusarthi-logo.jpg" alt="RituSarthi logo" width="120" />
 
 # RituSarthi.
 
@@ -114,21 +114,30 @@ Every schedule respects real-world precision: **Asia/Kolkata (`IST`) calendar da
 ## 🏗 System Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     UI["React 19 + TypeScript + Vite\nTailwind CSS 4 · Recharts · Framer Motion\n(AWS Amplify SPA)"]
     API["FastAPI Backend (v1)\nAuth · Farms · Plans · Advisories · Irrigation"]
-    OPT["Google OR-Tools CP-SAT\nScheduler · Simulator · Crisis Replanner"]
+    LLM["AWS Bedrock Mantle\n(openai.gpt-oss-20b · Central AI Layer\nFallback: Rules / Mock)"]
+    OPT["Google OR-Tools CP-SAT\nHarvest Optimizer · Simulator · Crisis Replan"]
     INT["Intelligence Layer\nOpen-Meteo · AGMARKNET · Advisory Rules"]
-    LLM["Amazon Bedrock Mantle\n(openai.gpt-oss-20b · Rules/Mock Fallback)"]
     IRR["Smart Winter Irrigation\nETc & Soil Moisture Engine"]
+    WASTE["Waste-to-Value\nCompost Guide & Split Planner"]
     DB["Repository Layer\nSQLite (local) / DynamoDB (AWS)"]
 
     UI -->|REST / JSON| API
     API --> OPT
     API --> INT
     API --> IRR
+    API --> WASTE
     API --> DB
-    INT --> LLM
+    API -->|"AI Assistant Q&A"| LLM
+    OPT -->|"Plan explanations"| LLM
+    INT -->|"Advisory synthesis"| LLM
+    IRR -.->|"Context & tips"| LLM
+    WASTE -.->|"Residue guidance"| LLM
+
+    classDef bedrock fill:#ff9900,stroke:#232f3e,stroke-width:3px,color:#111111,font-weight:bold
+    class LLM bedrock
 ```
 
 ---
