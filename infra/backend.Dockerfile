@@ -12,7 +12,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN useradd --create-home --uid 10001 harvest
 
 COPY backend/requirements.txt backend/requirements.txt
-RUN pip install --no-cache-dir -r backend/requirements.txt
+COPY backend/app/optimizer/requirements.txt backend/app/optimizer/requirements.txt
+RUN pip install --no-cache-dir \
+    -r backend/requirements.txt \
+    -r backend/app/optimizer/requirements.txt
 
 COPY --chown=harvest:harvest backend backend
 COPY --chown=harvest:harvest contracts/fixtures contracts/fixtures
