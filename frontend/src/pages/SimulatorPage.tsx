@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react"
+import { Link } from "react-router-dom"
 import { AlertTriangle, Loader2, RotateCcw, SlidersHorizontal } from "lucide-react"
 import { Card, Empty, Field } from "../components/shared"
 import { Button } from "../components/ui/button"
@@ -7,8 +8,11 @@ import { SimulationResults } from "../features/simulation/SimulationResults"
 import { validateSimulationInputs } from "../features/simulation/validation"
 import "../features/simulation/simulation.css"
 import {
+  dateLabel,
+  money,
   type Crop,
   type DataMode,
+  type HarvestPlan,
   type Markets,
   type Resource,
   type SimulateRequest,
@@ -33,6 +37,8 @@ export function SimulatorPage({
   resources,
   markets,
   today,
+  activePlan = null,
+  planStale = false,
   onSimulate,
 }: {
   mode: DataMode
@@ -42,13 +48,23 @@ export function SimulatorPage({
   resources?: Resource
   markets: Markets | null
   today: string
+  activePlan?: HarvestPlan | null
+  planStale?: boolean
   onSimulate: (req: SimulateRequest) => Promise<Simulation>
 }) {
-  const defaultCrop = pickDefaultCrop(crops)
+  const syncedPlan = activePlan?.farm_id === farmId ? activePlan : null
+  const firstAlloc = syncedPlan?.allocations.find(
+    a => crops.some(c => c.id === a.crop_id) && (!markets?.markets.length || markets.markets.some(m => m.id === a.market_id)),
+  )
+  const defaultCrop =
+    (firstAlloc && crops.find(c => c.id === firstAlloc.crop_id)) || pickDefaultCrop(crops)
   const [cropId, setCropId] = useState(defaultCrop?.id ?? "")
-  const [marketId, setMarketId] = useState(markets?.markets[0]?.id ?? "")
-  const [asOf, setAsOf] = useState(defaultCrop?.window_start ?? today)
-  const [compareDay, setCompareDay] = useState(() => nextDayIso(defaultCrop?.window_start ?? today))
+  const [marketId, setMarketId] = useState(firstAlloc?.market_id ?? markets?.markets[0]?.id ?? "")
+  const [asOf, setAsOf] = useState(firstAlloc?.harvest_day ?? defaultCrop?.window_start ?? today)
+  const [compareDay, setCompareDay] = useState(() => {
+    if (firstAlloc && firstAlloc.sale_day > firstAlloc.harvest_day) return firstAlloc.sale_day
+    return nextDayIso(firstAlloc?.harvest_day ?? defaultCrop?.window_start ?? today)
+  })
   const [quantity, setQuantity] = useState("")
   const [price, setPrice] = useState("")
   const [workers, setWorkers] = useState("")
@@ -87,6 +103,18 @@ export function SimulatorPage({
     if (match) setMarketId(match.id)
     setAsOf(crop.window_start)
     setCompareDay(nextDayIso(crop.window_start))
+    setResult(null)
+    setError(null)
+  }
+
+  function applyPlanAllocation(index: number) {
+    const alloc = syncedPlan?.allocations[index]
+    if (!alloc) return
+    setCropId(alloc.crop_id)
+    setMarketId(alloc.market_id)
+    setAsOf(alloc.harvest_day)
+    setCompareDay(alloc.sale_day > alloc.harvest_day ? alloc.sale_day : nextDayIso(alloc.harvest_day))
+    setQuantity(String(alloc.quantity_kg))
     setResult(null)
     setError(null)
   }
@@ -158,6 +186,18 @@ export function SimulatorPage({
         </div>
       </Reveal>
 
+      {mode !== "demo" && syncedPlan && (
+        <div className="notice" role="status">
+          <span>
+            Synced with active plan <strong>{syncedPlan.id}</strong> ({syncedPlan.status}) ·{" "}
+            {money(syncedPlan.totals.net_paise)} net · {syncedPlan.allocations.length} scheduled lot(s)
+            {planStale && " · Stale — regenerate plan after farm edits"}
+            {" · "}
+            <Link to="/app/calendar">Open Harvest Calendar</Link>
+          </span>
+        </div>
+      )}
+
       {mode === "demo" ? (
         <Card>
           <Empty title="Switch to Real Data Mode to run simulations">
@@ -183,6 +223,27 @@ export function SimulatorPage({
             >
               <fieldset className="sim-group">
                 <legend>1. Crop, market &amp; dates</legend>
+                {syncedPlan && syncedPlan.allocations.length > 0 && (
+                  <Field label="Load lot from active Harvest Calendar plan">
+                    <select
+                      defaultValue=""
+                      onChange={e => {
+                        if (e.target.value !== "") applyPlanAllocation(Number(e.target.value))
+                      }}
+                    >
+                      <option value="">Choose a scheduled lot…</option>
+                      {syncedPlan.allocations.map((alloc, idx) => {
+                        const labelCrop = crops.find(c => c.id === alloc.crop_id)?.name ?? alloc.crop_id
+                        const labelMkt = markets?.markets.find(m => m.id === alloc.market_id)?.name ?? alloc.market_id
+                        return (
+                          <option key={`${alloc.crop_id}-${alloc.market_id}-${alloc.harvest_day}-${idx}`} value={idx}>
+                            {labelCrop} · {alloc.quantity_kg.toLocaleString("en-IN")} kg · {dateLabel(alloc.harvest_day)} → {labelMkt}
+                          </option>
+                        )
+                      })}
+                    </select>
+                  </Field>
+                )}
                 <div className="sim-grid-2">
                   <Field label="Crop lot">
                     <select value={selectedCropId} onChange={e => selectCrop(e.target.value)}>

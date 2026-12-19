@@ -260,6 +260,7 @@ def _build_plan_record(
     name: str,
     strategy: str = "custom",
     markets: dto.Markets | None = None,
+    is_farmer_saved: bool = True,
 ) -> dict:
     plan = result.plan
     in_hash, out_hash = _plan_fingerprints(farm=farm, result=result, as_of=as_of, through=through)
@@ -272,7 +273,7 @@ def _build_plan_record(
         "through": through.isoformat(),
         "status": plan.status,
         "source": plan.source,
-        "is_farmer_saved": True,
+        "is_farmer_saved": is_farmer_saved,
         "strategy": strategy,
         "input_fingerprint": in_hash,
         "output_fingerprint": out_hash,
@@ -389,12 +390,18 @@ def replan(
         if current.farm_id != body.farm_id:
             raise Conflict("Plan belongs to another farm")
         farm = repo.get_farm(body.farm_id)
-        snapshot = repo.get_plan_record(current.id, farm.id).get("market_snapshot")
+        base_record = repo.get_plan_record(current.id, farm.id)
+        working_farm = farm.model_copy(deep=True)
+        if base_record.get("crops"):
+            working_farm.crops = [dto.Crop.model_validate(c) for c in base_record["crops"]]
+        if base_record.get("resources"):
+            working_farm.resources = dto.Resource.model_validate(base_record["resources"])
+        snapshot = base_record.get("market_snapshot")
         if snapshot:
             markets = dto.Markets.model_validate(snapshot)
         else:
-            markets, _ = _resolve_markets_for_planning(farm, body.as_of, repo, markets_live=markets_live)
-        result = optimizer.replan(body, farm, markets, current)
+            markets, _ = _resolve_markets_for_planning(working_farm, body.as_of, repo, markets_live=markets_live)
+        result = optimizer.replan(body, working_farm, markets, current)
         if not snapshot:
             result.warnings.append("The original plan has no saved market snapshot. Both schedules use the available market inputs for this run.")
         if result.plan.id == current.id:
@@ -402,12 +409,13 @@ def replan(
         repo.insert_plan(result.plan)
         repo.save_plan_record(
             _build_plan_record(
-                farm=farm,
+                farm=working_farm,
                 result=result,
                 as_of=body.as_of,
                 through=body.through,
                 markets=markets,
                 name=f"Crisis Replan ({body.event.kind.replace('_', ' ')})",
+                is_farmer_saved=False,
             )
         )
         return result
@@ -527,6 +535,15 @@ def get_plan_detail(
     repo: FarmRepository = Depends(get_repository),
 ) -> dict:
     return _call(lambda: repo.get_plan_record(id, farm_id=farm_id))
+
+
+@pending.delete("/plans/{id}", include_in_schema=False)
+def delete_plan_route(
+    id: dto.Id,
+    farm_id: dto.Id,
+    repo: FarmRepository = Depends(get_repository),
+) -> dict:
+    return _call(lambda: repo.delete_plan(id, farm_id))
 
 
 @pending.post("/plans/{id}/approve", operation_id="approve_plan")

@@ -24,6 +24,7 @@ type CalendarViewProps = {
   today: string
   stale: boolean
   onSelectPlan?: (result: OptimizationResult, stale: boolean) => void
+  onPlanDeleted?: (planId: string) => void
 }
 
 export function CalendarView({
@@ -34,6 +35,7 @@ export function CalendarView({
   today,
   stale,
   onSelectPlan,
+  onPlanDeleted,
 }: CalendarViewProps) {
   const farm = snapshot.farm
   const [retrievedRecord, setRetrievedRecord] = useState<SavedPlanRecord | null>(null)
@@ -130,6 +132,12 @@ export function CalendarView({
     setCompareRecords(prev => prev.map(item => byId.get(item.plan_id) ?? item))
   }, [])
 
+  function handlePlanDeleted(planId: string) {
+    setCompareRecords(prev => prev.filter(item => item.plan_id !== planId))
+    if (retrievedRecord?.plan_id === planId) setRetrievedRecord(null)
+    onPlanDeleted?.(planId)
+  }
+
   async function handleCarryover(day: string, actualHarvestKg: Record<string, number>) {
     if (!currentResult || activeDemoRecord) return
     setApproveError("")
@@ -225,6 +233,7 @@ export function CalendarView({
         onComparePlans={openComparison}
         onClearCompare={clearComparison}
         onPlansLoaded={handlePlansLoaded}
+        onPlanDeleted={handlePlanDeleted}
       />
 
       {approveError && <p role="alert" className="error">{approveError}</p>}

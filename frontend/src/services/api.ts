@@ -177,6 +177,8 @@ export const liveApi = {
     return request<HarvestPlan>(planPath(id) + query)
   },
   approvePlan: (id: string, farmId: string) => request<HarvestPlan>(planPath(id) + "/approve", write("POST", { farm_id: farmId })),
+  deletePlan: (id: string, farmId: string) =>
+    request<{ deleted: boolean; plan_id: string }>(`/api/v1/plans/${encodeURIComponent(id)}?farm_id=${encodeURIComponent(farmId)}`, { method: "DELETE" }),
   carryoverPlan: (id: string, body: CarryoverRequest, timeoutMs = 45000) =>
     request<CarryoverResponse>(`/api/plans/${encodeURIComponent(id)}/carryover?markets_live=true`, write("POST", body, timeoutMs)),
   replan: (body: ReplanRequest) => request<OptimizationResult>("/api/v1/crisis/replan?markets_live=true", write("POST", body, 45000)),

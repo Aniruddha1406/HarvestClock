@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { ArrowDownUp, CheckCircle2, GitCompareArrows, Loader2, RefreshCw, Search } from "lucide-react"
+import { ArrowDownUp, CheckCircle2, GitCompareArrows, Loader2, RefreshCw, Search, Trash2 } from "lucide-react"
 import { Card, Empty, Field } from "../../components/shared"
 import { Button } from "../../components/ui/button"
 import { liveApi, money, type SavedPlanRecord } from "../../services/api"
@@ -32,6 +32,7 @@ export function SavedPlansPanel({
   onComparePlans,
   onClearCompare,
   onPlansLoaded,
+  onPlanDeleted,
 }: {
   farmId: string
   activePlanId: string | null
@@ -45,10 +46,13 @@ export function SavedPlansPanel({
   onComparePlans: () => void
   onClearCompare?: () => void
   onPlansLoaded?: (plans: SavedPlanRecord[]) => void
+  onPlanDeleted?: (planId: string) => void
 }) {
   const [plans, setPlans] = useState<SavedPlanRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [retrieving, setRetrieving] = useState(false)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [error, setError] = useState("")
   const [search, setSearch] = useState("")
   const [sortBy, setSortBy] = useState<SortOption>("newest")
@@ -126,6 +130,26 @@ export function SavedPlansPanel({
     })
     return matching
   }, [plans, search, sortBy])
+
+  async function handleDelete(planId: string) {
+    setDeletingId(planId)
+    setError("")
+    try {
+      await liveApi.deletePlan(planId, farmId)
+      setPlans(prev => {
+        const next = prev.filter(p => p.plan_id !== planId)
+        onPlansLoaded?.(next)
+        return next
+      })
+      setSelectedId(prev => (prev === planId ? "" : prev))
+      setConfirmDeleteId(null)
+      onPlanDeleted?.(planId)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete the plan.")
+    } finally {
+      setDeletingId(null)
+    }
+  }
 
   async function handleRetrieve(planId: string) {
     if (!planId) return
@@ -303,7 +327,10 @@ export function SavedPlansPanel({
                       </div>
                     </td>
                     <td>{formatDateTimeIst(record.created_at)}</td>
-                    <td>
+                    <td
+                      className="hc-crops-cell"
+                      title={record.crops.map(c => c.name).join(", ") || "—"}
+                    >
                       {record.crop_count} ({record.crops.map(c => c.name).join(", ") || "—"})
                     </td>
                     <td><strong>{money(record.totals.net_paise)}</strong></td>
@@ -314,14 +341,46 @@ export function SavedPlansPanel({
                       </span>
                     </td>
                     <td>
-                      <Button
-                        type="button"
-                        variant={isActive ? "ghost" : "outline"}
-                        disabled={retrieving}
-                        onClick={() => void handleRetrieve(record.plan_id)}
-                      >
-                        {isActive ? "Reload" : "Retrieve"}
-                      </Button>
+                      <div className="hc-row-actions">
+                        <Button
+                          type="button"
+                          variant={isActive ? "ghost" : "outline"}
+                          disabled={retrieving || deletingId === record.plan_id}
+                          onClick={() => void handleRetrieve(record.plan_id)}
+                        >
+                          {isActive ? "Reload" : "Retrieve"}
+                        </Button>
+                        {confirmDeleteId === record.plan_id ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              disabled={deletingId === record.plan_id}
+                              onClick={() => void handleDelete(record.plan_id)}
+                            >
+                              {deletingId === record.plan_id ? "Deleting…" : "Confirm"}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              disabled={deletingId === record.plan_id}
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            aria-label={`Delete ${record.name}`}
+                            disabled={retrieving || deletingId !== null}
+                            onClick={() => setConfirmDeleteId(record.plan_id)}
+                          >
+                            <Trash2 size={15} />
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )

@@ -193,10 +193,21 @@ class FarmRepository:
             if meta_raw is not None:
                 meta = json.loads(meta_raw)
                 meta["status"] = "approved"
+                meta["is_farmer_saved"] = True
                 meta["plan"] = approved.model_dump(mode="json")
                 self.store.put("plan_meta", plan.farm_id, plan.id, dump(meta), 0, overwrite=True)
         log_event("plan.approved", plan_id=plan.id, farm_id=farm_id)
         return approved
+
+    def delete_plan(self, plan_id: str, farm_id: str) -> dict:
+        plan = self.get_plan(plan_id)
+        if plan.farm_id != farm_id:
+            raise Conflict("Plan belongs to another farm")
+        with self.store.transaction():
+            self.store.delete("plan", farm_id, plan_id)
+            self.store.delete("plan_meta", farm_id, plan_id)
+        log_event("plan.deleted", plan_id=plan_id, farm_id=farm_id)
+        return {"deleted": True, "plan_id": plan_id}
 
     def save_plan_record(self, record: dict) -> dict:
         farm_id = str(record["farm_id"])

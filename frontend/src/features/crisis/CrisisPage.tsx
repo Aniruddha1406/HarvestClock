@@ -97,6 +97,13 @@ export function CrisisPage({ farm, result, stale, markets, weather, today, conne
 
   return <div className="page-stack">
     <div><p className="eyebrow">Winter readiness</p><h1>Winter Crisis</h1></div>
+    {connected && current && !stale && (
+      <div className="notice" role="status">
+        Synced with active plan <strong>{current.plan.id}</strong> ({current.plan.status}) ·{" "}
+        {money(current.plan.totals.net_paise)} net · {current.plan.allocations.length} scheduled lot(s) ·{" "}
+        <Link to="/app/calendar">Open Harvest Calendar</Link>
+      </div>
+    )}
     {!connected ? <Card><Empty title="Open a backend workspace to replan">
       <Button onClick={onConnect}>Open backend workspace</Button>
     </Empty></Card> : !current || stale ? <Card><Empty title={stale ? "Update the plan for your farm" : "Start with a harvest plan"}>

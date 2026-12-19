@@ -216,14 +216,14 @@
 .hc-saved-toolbar {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 
 .hc-saved-filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
 }
 
 .hc-input-icon {
@@ -241,7 +241,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
+}
+
+.hc-saved-actions button {
+  padding: 5px 10px;
+  min-height: 32px;
+  font-size: 13px;
 }
 
 .hc-saved-error {
@@ -264,22 +270,23 @@
 .hc-saved-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .hc-saved-table th,
 .hc-saved-table td {
   text-align: left;
-  padding: 10px;
+  padding: 7px 8px;
   border-bottom: 1px solid #dcded2;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 .hc-saved-table th {
-  font-size: 12px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: #637366;
+  white-space: nowrap;
 }
 
 .hc-saved-table tr.is-active-plan {
@@ -289,7 +296,32 @@
 .hc-plan-name-cell {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+}
+
+.hc-plan-id-code {
+  font-size: 11px;
+  color: #637366;
+}
+
+.hc-crops-cell {
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hc-row-actions {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
+  white-space: nowrap;
+}
+
+.hc-row-actions button {
+  padding: 4px 8px;
+  min-height: 28px;
+  font-size: 12px;
 }
 
 .hc-plan-id-code {

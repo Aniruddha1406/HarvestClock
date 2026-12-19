@@ -186,10 +186,30 @@ export function App() {
       setPlanFeed(emptyFeed())
       liveApi
         .getFarm(liveFarmId)
-        .then(farm => {
+        .then(async farm => {
           if (!active) return
           setSnapshot({ farm, areaHa: null, pristine: false })
-          return loadLiveFeeds(farm.id)
+          const [, savedRes] = await Promise.allSettled([
+            loadLiveFeeds(farm.id),
+            liveApi.listPlans(farm.id),
+          ])
+          if (!active || savedRes.status !== "fulfilled") return
+          const plans = savedRes.value.plans
+          if (!plans.length) return
+          const chosen = plans.find(p => p.status === "approved") ?? plans[0]
+          setPlanFeed(prev =>
+            prev.data?.plan.farm_id === farm.id
+              ? prev
+              : {
+                  ...emptyFeed<OptimizationResult>(),
+                  data: {
+                    plan: chosen.plan,
+                    explanation: chosen.explanation,
+                    warnings: chosen.warnings,
+                  },
+                  lastUpdated: nowTimeLabel(),
+                },
+          )
         })
         .catch(e => {
           if (!active) return
@@ -425,6 +445,8 @@ export function App() {
             resources={snapshot.farm.resources}
             markets={marketsFeed.data}
             today={today}
+            activePlan={planFeed.data?.plan.farm_id === snapshot.farm.id ? planFeed.data.plan : null}
+            planStale={planStale}
             onSimulate={(request: SimulateRequest) => liveApi.simulate(request)}
           />
         : <Simulator snapshot={snapshot} today={today} data={data}/>
@@ -441,7 +463,10 @@ export function App() {
         today={today}
         stale={mode === "live" ? planStale : !snapshot.pristine}
         markets={marketsFeed.data ?? data?.markets} weather={weatherFeed.data ?? data?.weather}
-        onSelectPlan={selectPlan}/>}/>
+        onSelectPlan={selectPlan}
+        onPlanDeleted={planId => {
+          setPlanFeed(prev => (prev.data?.plan.id === planId ? emptyFeed<OptimizationResult>() : prev))
+        }}/>}/>
       <Route path="crisis" element={snapshot && <CrisisPage
         key={snapshot.farm.id} farm={snapshot.farm} result={planFeed.data} stale={planStale}
         markets={marketsFeed.data} weather={weatherFeed.data ?? data?.weather} today={today} connected={mode === "live"}
