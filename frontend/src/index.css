@@ -245,3 +245,30 @@ body { background:#f8f5eb; color:#123f32; }
   width: min(100% - 2rem, 34rem);
   margin: 3rem auto;
 }
+
+/* Prominent RituSarthi brand mark and wordmark */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  font-size: 1.6rem;
+  gap: 12px;
+}
+
+.brand-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+  .brand {
+    font-size: 1.35rem;
+    gap: 10px;
+  }
+  .brand-logo {
+    width: 46px;
+    height: 46px;
+  }
+}

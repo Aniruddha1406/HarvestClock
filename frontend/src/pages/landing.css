@@ -117,13 +117,14 @@
   color: #2c674c;
 }
 
-/* Clean, uninterrupted hero photograph */
+/* Clean, uninterrupted, prominent hero photograph */
 .wl-hero-media {
   border-radius: 24px;
   overflow: hidden;
   border: 1px solid rgba(18, 59, 44, 0.12);
-  box-shadow: 0 30px 70px rgba(18, 59, 44, 0.15);
-  aspect-ratio: 16 / 10;
+  box-shadow: 0 30px 70px rgba(18, 59, 44, 0.16);
+  aspect-ratio: 4 / 3;
+  min-height: 440px;
   background: #dce8e9;
 }
 
@@ -307,92 +308,74 @@
 }
 
 /* 6. Refined dark forest-green winter checklist */
-.wl-checklist-card {
-  background:
-    radial-gradient(ellipse 60% 80% at 95% 15%, rgba(168, 198, 216, 0.14), transparent 55%),
-    radial-gradient(ellipse 50% 60% at 5% 95%, rgba(217, 169, 40, 0.12), transparent 55%),
-    #123b2c;
+.wl-checklist-editorial {
+  background: #123b2c;
   color: #f5f2e8;
   border-radius: 24px;
-  padding: clamp(34px, 4.5vw, 56px);
-  border: 1px solid rgba(217, 169, 40, 0.25);
+  padding: clamp(40px, 5vw, 68px);
   display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.3fr);
-  gap: clamp(28px, 4vw, 56px);
-  align-items: center;
-  box-shadow: 0 24px 60px rgba(18, 59, 44, 0.18);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr);
+  gap: clamp(32px, 5vw, 68px);
+  align-items: start;
 }
 
 .wl-checklist-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: inline-block;
   font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(217, 169, 40, 0.18);
-  color: #f5dfa0;
-  border: 1px solid rgba(217, 169, 40, 0.35);
+  color: #e8c156;
 }
 
 .wl-checklist-copy h2 {
   font-family: "Fraunces Variable", Georgia, serif;
-  font-size: clamp(30px, 3.2vw, 44px);
+  font-size: clamp(32px, 3.6vw, 48px);
   font-weight: 500;
-  line-height: 1.12;
+  line-height: 1.1;
   color: #f5f2e8;
-  margin: 16px 0 14px;
+  margin: 14px 0 16px;
 }
 
 .wl-checklist-copy p {
   margin: 0;
   font-size: 16px;
-  line-height: 1.6;
+  line-height: 1.65;
   color: #d4e1d9;
 }
 
-.wl-checklist-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+.wl-checklist-list {
   list-style: none;
   margin: 0;
   padding: 0;
+  border-top: 1px solid rgba(245, 242, 232, 0.16);
 }
 
-.wl-checklist-item {
-  background: rgba(245, 242, 232, 0.07);
-  border: 1px solid rgba(168, 198, 216, 0.24);
-  border-radius: 16px;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 128px;
+.wl-checklist-row {
+  display: grid;
+  grid-template-columns: 34px 24px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  padding: 22px 0;
+  border-bottom: 1px solid rgba(245, 242, 232, 0.16);
+}
+
+.wl-checklist-num {
+  font-family: "Fraunces Variable", Georgia, serif;
   font-size: 15px;
-  line-height: 1.5;
-  color: #f5f2e8;
-  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
-}
-
-.wl-checklist-item:hover {
-  transform: translateY(-2px);
-  background: rgba(245, 242, 232, 0.11);
-  border-color: rgba(217, 169, 40, 0.45);
-}
-
-.wl-checklist-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: rgba(217, 169, 40, 0.16);
   color: #e8c156;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  padding-top: 2px;
+}
+
+.wl-checklist-line-icon {
+  color: #d4e1d9;
+  margin-top: 2px;
+}
+
+.wl-checklist-text {
+  font-size: 16px;
+  line-height: 1.6;
+  color: #f5f2e8;
 }
 
 /* 7. Balanced Demo Farm 2-column section */
@@ -587,22 +570,29 @@
 /* 8. Winter storytelling banner */
 .wl-story {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   gap: 0;
   align-items: stretch;
-  background: linear-gradient(125deg, #dce8e9 0%, #f5f2e8 58%, #f3ebd5 100%);
-  border: 1px solid rgba(168, 198, 216, 0.55);
+  background: #f5f2e8;
+  border: 1px solid rgba(18, 59, 44, 0.12);
   border-radius: 24px;
   overflow: hidden;
   box-shadow: 0 18px 46px rgba(18, 59, 44, 0.08);
 }
 
+.wl-story-media {
+  position: relative;
+  min-height: 380px;
+  background: #dce8e9;
+}
+
 .wl-story-img {
   width: 100%;
   height: 100%;
-  min-height: 340px;
-  max-height: 440px;
+  min-height: 380px;
+  max-height: 480px;
   object-fit: cover;
+  object-position: center 20%;
   display: block;
 }
 
@@ -631,21 +621,18 @@
 
 /* 9. Final CTA */
 .wl-closing-cta {
-  background:
-    radial-gradient(ellipse at 18% 20%, rgba(168, 198, 216, 0.16), transparent 50%),
-    radial-gradient(ellipse at 82% 80%, rgba(217, 169, 40, 0.18), transparent 50%),
-    #123b2c;
+  background: #123b2c;
   color: #f5f2e8;
   border-radius: 26px;
   max-width: 1184px;
   margin: 24px auto 56px;
-  padding: clamp(48px, 6vw, 76px) 28px;
+  padding: clamp(56px, 7vw, 88px) 28px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
-  box-shadow: 0 24px 60px rgba(18, 59, 44, 0.18);
+  gap: 24px;
+  box-shadow: 0 24px 60px rgba(18, 59, 44, 0.16);
 }
 
 .wl-closing-cta h2 {
@@ -675,12 +662,9 @@
 
 @media (max-width: 880px) {
   .wl-hero,
-  .wl-checklist-card,
+  .wl-checklist-editorial,
   .wl-demo-section,
   .wl-story {
-    grid-template-columns: 1fr;
-  }
-  .wl-checklist-grid {
     grid-template-columns: 1fr;
   }
 }

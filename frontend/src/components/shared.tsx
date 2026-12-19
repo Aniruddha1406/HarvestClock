@@ -3,16 +3,14 @@ import { Sprout } from "lucide-react"
 export function Brand() {
   return (
     <span className="brand">
-      <span className="brand-icon hc-brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32" width="22" height="22" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M5 23.5c3.5-2.1 7.2-3.1 11-3.1s7.5 1 11 3.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M9.5 19.6a6.5 6.5 0 0 1 13 0" fill="#D9A928" fillOpacity="0.92" />
-          <path d="M16 19.6V9.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M16 14.5c-2.8-.2-4.8-1.9-5-4.7 2.8.2 4.8 1.9 5 4.7Z" fill="currentColor" />
-          <path d="M16 16.5c2.6-.2 4.6-1.8 4.8-4.4-2.6.2-4.6 1.8-4.8 4.4Z" fill="currentColor" fillOpacity="0.88" />
-        </svg>
-      </span>
-      HarvestClock<span className="brand-dot">.</span>
+      <img
+        src="/images/ritusathi-logo.jpg"
+        alt="RituSarthi logo"
+        className="brand-logo"
+        width={56}
+        height={56}
+      />
+      RituSarthi<span className="brand-dot">.</span>
     </span>
   )
 }

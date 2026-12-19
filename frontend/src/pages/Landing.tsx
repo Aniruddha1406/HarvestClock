@@ -65,12 +65,14 @@ export function Landing({
   error,
   preview,
   data,
+  signedIn,
 }: {
   demo: () => void
   busy: boolean
   error: string
   preview: Farm | null
   data: Intelligence | null
+  signedIn?: boolean
 }) {
   const firstDay = data?.weather?.days?.[0]
   const isDemoWeather = !data?.weather || data.weather.source === "demo"
@@ -90,12 +92,13 @@ export function Landing({
       </div>
 
       <header className="public-header">
-        <Link to="/" aria-label="HarvestClock home">
+        <Link to="/" aria-label="RituSarthi home">
           <Brand />
         </Link>
         <nav aria-label="Landing navigation">
           <a href="#how-it-works">The bigger picture</a>
-          <a href="#farm-preview">Inside HarvestClock</a>
+          <a href="#farm-preview">Inside RituSarthi</a>
+          <Link to={signedIn ? "/farms" : "/login"}>{signedIn ? "Your Farms" : "Sign in"}</Link>
           <Button asChild variant="outline">
             <Link to="/onboarding">
               Set Up Your Farm <ArrowUpRight size={16} />
@@ -109,7 +112,7 @@ export function Landing({
           <Reveal className="wl-hero-copy">
             <p className="wl-kicker">
               <span className="wl-kicker-dot" />
-              BUILT FOR WINTER · RUNS ON AWS
+              INDIAN WINTER AGRICULTURE
             </p>
             <h1 className="wl-hero-title">
               A season of change.<br />
@@ -209,19 +212,18 @@ export function Landing({
         </section>
 
         <section className="wl-section" aria-labelledby="winter-checklist-heading">
-          <Reveal className="wl-checklist-card">
+          <Reveal className="wl-checklist-editorial">
             <div className="wl-checklist-copy">
-              <span className="wl-checklist-tag">General winter farming tips</span>
+              <span className="wl-checklist-tag">WINTER FIELD NOTES</span>
               <h2 id="winter-checklist-heading">A little care goes a long way this winter.</h2>
               <p>Simple seasonal reminders to help protect crop quality when fog, dew, and cool nights set in.</p>
             </div>
-            <ul className="wl-checklist-grid">
-              {WINTER_CHECKLIST.map(({ icon: Icon, text }) => (
-                <li key={text} className="wl-checklist-item">
-                  <span className="wl-checklist-icon" aria-hidden="true">
-                    <Icon size={18} />
-                  </span>
-                  <span>{text}</span>
+            <ul className="wl-checklist-list">
+              {WINTER_CHECKLIST.map(({ icon: Icon, text }, idx) => (
+                <li key={text} className="wl-checklist-row">
+                  <span className="wl-checklist-num">0{idx + 1}</span>
+                  <Icon size={20} strokeWidth={1.5} className="wl-checklist-line-icon" aria-hidden="true" />
+                  <span className="wl-checklist-text">{text}</span>
                 </li>
               ))}
             </ul>
@@ -357,12 +359,14 @@ export function Landing({
 
         <section className="wl-section" aria-labelledby="winter-story-heading">
           <Reveal className="wl-story">
-            <img
-              src="/images/winter-farmer-morning.jpg"
-              alt="Indian farmer walking through a foggy winter field at sunrise"
-              className="wl-story-img"
-              loading="lazy"
-            />
+            <div className="wl-story-media">
+              <img
+                src="/images/farmer-story.jpg"
+                alt="Indian woman farmer smiling while harvesting in green fields"
+                className="wl-story-img"
+                loading="lazy"
+              />
+            </div>
             <div className="wl-story-copy">
               <p className="eyebrow">Every Morning Matters</p>
               <h2 id="winter-story-heading">Every winter morning brings a new decision.</h2>
@@ -380,14 +384,12 @@ export function Landing({
           <Button className="wl-hero-btn" disabled={busy} onClick={demo}>
             Explore Demo Farm <ArrowUpRight size={18} />
           </Button>
-          <p>Six crops. One West Bengal farm. Built for Winter, Runs on AWS.</p>
         </Reveal>
       </main>
 
       <footer>
         <Brand />
-        <span>Built for Winter, Runs on AWS.</span>
-        <span>HarvestClock · Indian Winter Agriculture</span>
+        <span>RituSarthi · Indian Winter Agriculture</span>
       </footer>
     </div>
   )
