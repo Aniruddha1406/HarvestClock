@@ -14,6 +14,7 @@ from ..intelligence.advisory import FarmAdvisoriesResponse
 from ..intelligence.market import MarketDataError
 from ..intelligence.weather import WeatherProviderError
 from ..models import v1 as dto
+from . import waste
 from .integrations import current_intelligence, current_optimizer
 from .runtime import IntegratedIntelligence, IntegratedOptimizer
 
@@ -835,3 +836,4 @@ def chat(body: dto.ChatRequest, repo: FarmRepository = Depends(get_repository)) 
 
 
 router.include_router(pending)
+router.include_router(waste.router)

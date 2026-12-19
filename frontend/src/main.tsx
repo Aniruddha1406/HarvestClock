@@ -26,6 +26,7 @@ import { SimulatorPage } from "./pages/SimulatorPage"
 import { Workspace } from "./pages/Workspace"
 
 import { Simulator } from "./features/simulation/Simulator"
+import { WastePage } from "./pages/WastePage"
 import { CrisisPage } from "./features/crisis"
 import { Empty } from "./components/shared"
 import { CalendarView } from "./features/calendar"
@@ -472,6 +473,9 @@ export function App() {
         markets={marketsFeed.data} weather={weatherFeed.data ?? data?.weather} today={today} connected={mode === "live"}
         onConnect={() => handleModeChange("live")} onGenerate={() => void handleGeneratePlan()}
         generating={planFeed.loading} planError={planFeed.error} onApproved={handleApproveRevisedPlan}/>}/>
+      <Route path="waste" element={snapshot && <WastePage key={mode + ":" + snapshot.farm.id}
+        farmId={snapshot.farm.id} farmName={snapshot.farm.name} mode={mode}
+        farmCrops={snapshot.farm.crops} markets={mode === "demo" && snapshot.pristine ? data?.markets ?? null : null}/>}/>
       <Route path="assistant" element={snapshot && <AssistantPage farm={snapshot.farm}/>}/>
     </Route>
     <Route path="*" element={<Empty title="This path is still unplanted"><Button onClick={() => navigate("/")}>Back to home</Button></Empty>}/>

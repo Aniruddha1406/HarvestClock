@@ -144,6 +144,7 @@ class IntegratedIntelligence:
         *,
         as_of: date | None = None,
         force_live: bool = False,
+        allow_market_fallback: bool | None = None,
     ) -> MarketReport:
         if farm.source == "demo" and not force_live:
             crop_ids = [c.id for c in farm.crops] or None
@@ -165,7 +166,7 @@ class IntegratedIntelligence:
             district=farm.district,
             crop_ids=requested_slugs,
             use_live=True,
-            allow_fallback=force_live,
+            allow_fallback=force_live if allow_market_fallback is None else allow_market_fallback,
         )
         if report.provenance.source == "live" and report.missing_crop_ids and farm.district:
             try:
