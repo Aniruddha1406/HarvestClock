@@ -72,6 +72,7 @@ p { font-size: 14px; line-height: 1.75; }
 .public-header { display: flex; align-items: center; justify-content: space-between; padding: 26px 5%; gap: 20px; }
 .public-header nav { display: flex; align-items: center; gap: 32px; font-size: 12px; font-weight: 550; }
 .landing .public-header { max-width: 1600px; margin: auto; }
+.landing-account-actions { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .cinematic-hero { min-height: 730px; position: relative; margin: 0 22px; isolation: isolate; border-radius: 4px; overflow: hidden; color: var(--ivory); background: var(--forest); }
 .hero-landscape { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 55%; z-index: -3; }
 .hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, #112b22ed 0%, #142e25ad 43%, #142e2520 80%), linear-gradient(0deg, #142e25a6, transparent 45%); z-index: -2; }
@@ -240,3 +241,7 @@ body { background:#f8f5eb; color:#123f32; }
 .waste-lifecycle { padding: 16px; border: 1px solid var(--line); border-radius: 5px; background: #e8eddf; }
 .waste-lifecycle ol { list-style: decimal; padding-left: 1.35rem; }
 .waste-lifecycle li + li { margin-top: 7px; }
+.account-shell {
+  width: min(100% - 2rem, 34rem);
+  margin: 3rem auto;
+}

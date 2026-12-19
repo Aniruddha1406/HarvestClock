@@ -18,6 +18,7 @@ import { SavedPlansPanel } from "./SavedPlansPanel"
 import "./calendar.css"
 
 type CalendarViewProps = {
+  connected?: boolean
   snapshot: Snapshot
   result: components["schemas"]["OptimizationResult"] | null
   markets?: components["schemas"]["Markets"]
@@ -30,6 +31,7 @@ type CalendarViewProps = {
 
 export function CalendarView({
   snapshot,
+  connected = true,
   result,
   markets,
   weather,
@@ -213,15 +215,15 @@ export function CalendarView({
         onClearCompare={clearComparison}
       />
 
-      <GeneratePlanPanel
+      {connected && <GeneratePlanPanel
         farm={farm}
         draft={planDraft}
         onChangeDraft={setPlanDraft}
         onPlanGenerated={handlePlanGenerated}
         onSelectExistingPlan={handleRetrievePlan}
-      />
+      />}
 
-      <SavedPlansPanel
+      {connected && <SavedPlansPanel
         farmId={farm.id}
         activePlanId={activeDemoRecord ? null : (currentResult?.plan.id ?? null)}
         activePlanStatus={activeDemoRecord ? null : (currentResult?.plan.status ?? null)}
@@ -235,7 +237,7 @@ export function CalendarView({
         onClearCompare={clearComparison}
         onPlansLoaded={handlePlansLoaded}
         onPlanDeleted={handlePlanDeleted}
-      />
+      />}
 
       {approveError && <p role="alert" className="error">{approveError}</p>}
 

@@ -103,10 +103,10 @@ export class ApiError extends Error {
 }
 
 export const API_BASE_URL =
-  ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "") || "http://127.0.0.1:8000"
+  ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "").replace(/\/api\/v1$/, "") || "http://localhost:8000"
 export const DEFAULT_TIMEOUT_MS = Number(import.meta.env.VITE_API_TIMEOUT_MS) || 10000
 
-async function request<T>(path: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
+async function sendRequest<T>(path: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
   const { timeoutMs = DEFAULT_TIMEOUT_MS, headers, ...rest } = init
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -145,6 +145,85 @@ async function request<T>(path: string, init: RequestInit & { timeoutMs?: number
   }
 }
 
+export type Account = { id: string; email: string }
+type AccessSession = { access_token: string; user: Account }
+let session: AccessSession | null = null
+let refreshPending: Promise<AccessSession | null> | null = null
+const listeners = new Set<() => void>()
+
+function setSession(next: AccessSession | null) {
+  const previousUser = session?.user
+  session = next && { ...next, user: previousUser?.id === next.user.id ? previousUser : next.user }
+  if (previousUser !== session?.user) listeners.forEach(listener => listener())
+}
+
+function sessionRequest<T>(action: string, body?: object) {
+  return sendRequest<T>(`/api/v1/auth/${action}`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "X-HarvestClock-CSRF": "1" },
+    body: body && JSON.stringify(body),
+  })
+}
+
+function withSessionLock<T>(operation: () => Promise<T>) {
+  return navigator.locks ? navigator.locks.request("harvestclock-session", operation) : operation()
+}
+
+function refreshSession() {
+  if (!refreshPending) {
+    const original = session
+    const request = withSessionLock(() => sessionRequest<AccessSession>("refresh"))
+    refreshPending = request.then(next => {
+      if (session === original) setSession(next)
+      return session
+    }).catch(error => {
+      if (error instanceof ApiError && error.status === 401) {
+        if (session === original) setSession(null)
+        return session
+      }
+      throw error
+    }).finally(() => { refreshPending = null })
+  }
+  return refreshPending
+}
+
+export const auth = {
+  account: () => session?.user ?? null,
+  subscribe(listener: () => void) {
+    listeners.add(listener)
+    return () => { listeners.delete(listener) }
+  },
+  restore: refreshSession,
+  async signIn(action: "login" | "register", body: { email: string; password: string }) {
+    if (refreshPending) await refreshPending.catch(() => null)
+    setSession(await withSessionLock(() => sessionRequest<AccessSession>(action, body)))
+  },
+  async signOut() {
+    if (refreshPending) await refreshPending.catch(() => null)
+    await withSessionLock(() => sessionRequest("logout"))
+    setSession(null)
+  },
+}
+
+async function request<T>(path: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
+  const original = session
+  if (!original) throw new ApiError("Sign in to continue.", { status: 401 })
+  const send = (accessToken: string) => sendRequest<T>(path, {
+    ...init,
+    credentials: "omit",
+    headers: { ...init.headers, Authorization: `Bearer ${accessToken}` },
+  })
+  try {
+    return await send(original.access_token)
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401 || session?.user.id !== original.user.id) throw error
+    const renewed = session !== original ? session : await refreshSession()
+    if (renewed?.user.id !== original.user.id) throw error
+    return send(renewed.access_token)
+  }
+}
+
 const farmPath = (id: string) => `/api/v1/farms/${encodeURIComponent(id)}`
 const planPath = (id: string) => `/api/v1/plans/${encodeURIComponent(id)}`
 const write = (method: "POST" | "PUT", body: object, timeoutMs?: number) =>
@@ -158,6 +237,7 @@ export function cropInput(crop: Crop, source: Crop["source"]): CropInput {
 }
 
 export const liveApi = {
+  listFarms: () => request<Farm[]>("/api/v1/farms"),
   getWasteMarketQuotes: (farmId: string) =>
     request<Markets>(farmPath(farmId) + "/waste/market-quotes", { timeoutMs: 45000 }),
   saveWasteSplit: (farmId: string, id: string, plan: WasteSplitPlan) =>

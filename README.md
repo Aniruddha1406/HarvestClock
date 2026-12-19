@@ -8,6 +8,8 @@ This foundation includes a West Bengal fixture preview, a working health route a
 
 Start with [agent rules](AGENTS.md), [product](docs/PRODUCT.md), [architecture](docs/ARCHITECTURE.md), [tasks](docs/TASKS.md) and [progress](docs/PROGRESS.md). Shared artifacts include [OpenAPI](contracts/openapi.yaml), [demo fixtures](contracts/fixtures/README.md), [Pydantic](backend/app/models/v1.py) and [TypeScript](frontend/src/types/api.ts).
 
+For private farm accounts, see [authentication setup and legacy farm migration](docs/AUTHENTICATION.md).
+
 ## Local setup
 
 Use Python 3.12 and Node 22 with npm. Run PowerShell commands from the repository root. On Unix use .venv/bin/python, npm and npx. The example environment lists optional settings. Compose reads a root .env automatically. For native runs set variables in your shell.

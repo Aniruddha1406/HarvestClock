@@ -3,9 +3,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from .api.auth import authorized_repository, router as auth_router
 from .api.v1 import (
     CarryoverRequest,
     GeneratePlanRequest,
@@ -66,18 +67,32 @@ app = FastAPI(
     separate_input_output_schemas=False,
     lifespan=lifespan,
 )
+origins = cors_origins()
+if "*" in origins:
+    raise RuntimeError("CORS_ORIGINS must list explicit origins.")
+app.state.auth_origins = frozenset(origins)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=cors_origins(),
+    allow_origins=origins,
+    allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization", "X-HarvestClock-CSRF"],
     expose_headers=[
         "X-HarvestClock-Source", "X-HarvestClock-Provider", "X-HarvestClock-Fetched-At",
         "X-HarvestClock-Freshness", "X-HarvestClock-Observation-Date", "X-HarvestClock-Fallback",
         "X-HarvestClock-Missing-Crops", "X-HarvestClock-Winter-Signals",
     ],
 )
+@app.middleware("http")
+async def private_api_cache(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/") and request.url.path != "/api/v1/health":
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 app.include_router(router)
+app.include_router(auth_router)
 
 plans_alias_router = APIRouter(prefix="/api", include_in_schema=False)
 
@@ -86,13 +101,13 @@ plans_alias_router = APIRouter(prefix="/api", include_in_schema=False)
 def alias_generate_plan(
     body: GeneratePlanRequest,
     markets_live: bool = False,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dict:
     return generate_plan(body=body, markets_live=markets_live, repo=repo)
 
 
 @plans_alias_router.get("/plans")
-def alias_list_plans(farm_id: dto.Id, repo: FarmRepository = Depends(get_repository)) -> dict:
+def alias_list_plans(farm_id: dto.Id, repo: FarmRepository = Depends(authorized_repository)) -> dict:
     return list_plans(farm_id=farm_id, repo=repo)
 
 
@@ -100,7 +115,7 @@ def alias_list_plans(farm_id: dto.Id, repo: FarmRepository = Depends(get_reposit
 def alias_get_plan(
     plan_id: dto.Id,
     farm_id: dto.Id | None = None,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dict:
     return get_plan_detail(id=plan_id, farm_id=farm_id, repo=repo)
 
@@ -110,7 +125,7 @@ def alias_carryover_plan(
     plan_id: dto.Id,
     body: CarryoverRequest,
     markets_live: bool = False,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dict:
     return carryover_plan(id=plan_id, body=body, markets_live=markets_live, repo=repo)
 

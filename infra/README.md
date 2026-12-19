@@ -81,7 +81,7 @@ aws s3 mb s3://harvestclock-data --region ap-south-1
 aws logs create-log-group --log-group-name /harvestclock/api --region ap-south-1
 ```
 
-Amplify: create the app in the console, set the build spec to `infra/aws/amplify.yml`, and set `VITE_API_BASE_URL` to the Beanstalk origin. Add that origin to `CORS_ORIGINS`.
+Amplify: create the app in the console, set the build spec to `infra/aws/amplify.yml`, and set `VITE_API_BASE_URL` to the Beanstalk origin. Add the Amplify frontend origin to the API's `CORS_ORIGINS`. Configure signing and cookie settings using the [authentication setup](../docs/AUTHENTICATION.md).
 
 ## Cost and blockers
 

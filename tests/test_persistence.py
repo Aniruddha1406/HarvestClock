@@ -18,6 +18,9 @@ ROOT = Path(__file__).resolve().parents[1] / "contracts" / "fixtures"
 CLIENT = TestClient(app)
 
 
+pytestmark = pytest.mark.usefixtures("internal_repository_http")
+
+
 @pytest.fixture(autouse=True)
 def start_app():
     with CLIENT:
