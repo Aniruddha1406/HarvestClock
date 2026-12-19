@@ -1,0 +1,9 @@
+{
+  "name": "harvestclock",
+  "deploy": {
+    "install": "npm --prefix frontend ci",
+    "build": "npm --prefix frontend run typecheck && npm --prefix frontend run build",
+    "output_directory": "frontend/dist"
+  },
+  "spa_fallback": "/index.html"
+}
