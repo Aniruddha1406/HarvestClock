@@ -127,6 +127,9 @@ def test_schedule_rain_skip_frost_advisory_and_savings():
 
 
 def test_irrigation_api_end_to_end():
+    from backend.app.api.auth import authorized_repository
+    from backend.app.database.factory import get_repository
+
     today = date(2026, 12, 20)
     set_irrigation_weather_service(
         IrrigationWeatherService(
@@ -134,88 +137,92 @@ def test_irrigation_api_end_to_end():
             cache_ttl_seconds=0,
         )
     )
-    with TestClient(app) as client:
-        ref = client.get("/api/irrigation/reference")
-        assert ref.status_code == 200
-        assert len(ref.json()["crops"]) == 6
+    app.dependency_overrides[authorized_repository] = get_repository
+    try:
+        with TestClient(app) as client:
+            ref = client.get("/api/irrigation/reference")
+            assert ref.status_code == 200
+            assert len(ref.json()["crops"]) == 6
 
-        calc = client.post(
-            "/api/irrigation/calculate",
-            json={
-                "crop_key": "wheat",
-                "growth_stage": "mid_season",
-                "soil_type": "loam",
-                "irrigation_method": "sprinkler",
-                "acreage": 2.0,
-                "et0_mm": 2.4,
-                "rain_mm": 0.0,
-                "initial_moisture_pct": 50.0,
-            },
-        )
-        assert calc.status_code == 200
-        assert calc.json()["etc_mm_per_day"] == 2.76
-
-        farm_res = client.post(
-            "/api/v1/farms",
-            json={
-                "name": "Irrigation Test Farm",
-                "state": "West Bengal",
-                "district": "Hooghly",
-                "latitude": 22.9,
-                "longitude": 88.39,
-                "timezone": "Asia/Kolkata",
-                "currency": "INR",
-                "resources": {
-                    "workers": 6,
-                    "truck_kg_per_day": 1000,
-                    "storage": {"capacity_kg": 500, "cost_paise_per_kg_day": 100},
-                    "operating_budget_paise": 2000000,
+            calc = client.post(
+                "/api/irrigation/calculate",
+                json={
+                    "crop_key": "wheat",
+                    "growth_stage": "mid_season",
+                    "soil_type": "loam",
+                    "irrigation_method": "sprinkler",
+                    "acreage": 2.0,
+                    "et0_mm": 2.4,
+                    "rain_mm": 0.0,
+                    "initial_moisture_pct": 50.0,
                 },
-                "source": "live",
-            },
-        )
-        assert farm_res.status_code == 201
-        farm_id = farm_res.json()["id"]
+            )
+            assert calc.status_code == 200
+            assert calc.json()["etc_mm_per_day"] == 2.76
 
-        plot_res = client.post(
-            f"/api/irrigation/plots/{farm_id}",
-            json={
-                "crop_key": "cauliflower",
-                "acreage": 1.2,
-                "soil_type": "loam",
-                "growth_stage": "mid_season",
-                "irrigation_method": "drip",
-                "initial_moisture_pct": 45.0,
-            },
-        )
-        assert plot_res.status_code == 201
-        plot_id = plot_res.json()["id"]
+            farm_res = client.post(
+                "/api/v1/farms",
+                json={
+                    "name": "Irrigation Test Farm",
+                    "state": "West Bengal",
+                    "district": "Hooghly",
+                    "latitude": 22.9,
+                    "longitude": 88.39,
+                    "timezone": "Asia/Kolkata",
+                    "currency": "INR",
+                    "resources": {
+                        "workers": 6,
+                        "truck_kg_per_day": 1000,
+                        "storage": {"capacity_kg": 500, "cost_paise_per_kg_day": 100},
+                        "operating_budget_paise": 2000000,
+                    },
+                    "source": "live",
+                },
+            )
+            assert farm_res.status_code == 201
+            farm_id = farm_res.json()["id"]
 
-        dash_res = client.get(f"/api/irrigation/dashboard/{farm_id}")
-        assert dash_res.status_code == 200
-        dash = dash_res.json()
-        assert dash["summary"]["plot_count"] == 1
-        assert dash["weather"]["source"] == "live"
-        assert len(dash["schedule"]) == 7
+            plot_res = client.post(
+                f"/api/irrigation/plots/{farm_id}",
+                json={
+                    "crop_key": "cauliflower",
+                    "acreage": 1.2,
+                    "soil_type": "loam",
+                    "growth_stage": "mid_season",
+                    "irrigation_method": "drip",
+                    "initial_moisture_pct": 45.0,
+                },
+            )
+            assert plot_res.status_code == 201
+            plot_id = plot_res.json()["id"]
 
-        log_res = client.post(
-            f"/api/irrigation/logs/{farm_id}",
-            json={
-                "plot_id": plot_id,
-                "day": today.isoformat(),
-                "planned_litres": 25000.0,
-                "actual_litres": 21500.0,
-                "notes": "Completed morning drip cycle.",
-            },
-        )
-        assert log_res.status_code == 201
+            dash_res = client.get(f"/api/irrigation/dashboard/{farm_id}")
+            assert dash_res.status_code == 200
+            dash = dash_res.json()
+            assert dash["summary"]["plot_count"] == 1
+            assert dash["weather"]["source"] == "live"
+            assert len(dash["schedule"]) == 7
 
-        logs_list = client.get(f"/api/irrigation/logs/{farm_id}")
-        assert logs_list.status_code == 200
-        assert logs_list.json()["crop_totals_litres"]["Cauliflower"] == 21500.0
+            log_res = client.post(
+                f"/api/irrigation/logs/{farm_id}",
+                json={
+                    "plot_id": plot_id,
+                    "day": today.isoformat(),
+                    "planned_litres": 25000.0,
+                    "actual_litres": 21500.0,
+                    "notes": "Completed morning drip cycle.",
+                },
+            )
+            assert log_res.status_code == 201
 
-        del_res = client.delete(f"/api/irrigation/plots/{farm_id}/{plot_id}")
-        assert del_res.status_code == 200
+            logs_list = client.get(f"/api/irrigation/logs/{farm_id}")
+            assert logs_list.status_code == 200
+            assert logs_list.json()["crop_totals_litres"]["Cauliflower"] == 21500.0
+
+            del_res = client.delete(f"/api/irrigation/plots/{farm_id}/{plot_id}")
+            assert del_res.status_code == 200
+    finally:
+        app.dependency_overrides.pop(authorized_repository, None)
 
 
 def test_sensor_5pct_consistency_and_safe_single_day_dose_cap():
