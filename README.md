@@ -6,7 +6,7 @@
 
 ### *A season of change. A harvest of possibilities.*
 
-*Every crop has a window. Every harvest has a price. (HarvestClock engine)*
+*Every crop has a window. Every harvest has a price.*
 
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
