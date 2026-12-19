@@ -1,0 +1,357 @@
+.irr-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.irr-header-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.irr-badge-blue {
+  background: #e4f0f7;
+  color: #1c4c6b;
+  border: 1px solid #a8c8dc;
+}
+
+.irr-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+
+.irr-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fbfaf5;
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.irr-tab.is-active {
+  background: var(--forest);
+  color: var(--ivory);
+  border-color: var(--forest);
+}
+
+.irr-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+}
+
+.irr-kpi-card {
+  background: #fbfaf5;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.irr-kpi-card.is-winter {
+  background: linear-gradient(135deg, #f0f6fa 0%, #fbfaf5 100%);
+  border-color: #b5cfe0;
+}
+
+.irr-kpi-card.is-savings {
+  background: linear-gradient(135deg, #eef6ec 0%, #fbfaf5 100%);
+  border-color: #b8d0b5;
+}
+
+.irr-kpi-label {
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.irr-kpi-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--forest);
+  letter-spacing: -0.02em;
+}
+
+.irr-kpi-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.irr-weather-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.irr-weather-day {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #c9dce8;
+  background: #f3f8fb;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.irr-weather-day.has-rain {
+  background: #e6f2f9;
+  border-color: #82b2ce;
+}
+
+.irr-weather-day.has-frost {
+  background: #fdf2ef;
+  border-color: #dfafa1;
+}
+
+.irr-weather-day strong {
+  font-size: 13px;
+  color: var(--forest);
+}
+
+.irr-calc-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 16px;
+}
+
+.irr-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.irr-calc-form select,
+.irr-calc-form input,
+.irr-log-form input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fffdf7;
+  color: var(--forest);
+  font: inherit;
+}
+
+.irr-calc-result-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.irr-calc-highlight {
+  padding: 14px;
+  border-radius: 10px;
+  background: #eef6ec;
+  border: 1px solid #b8d0b5;
+}
+
+.irr-calc-highlight strong {
+  display: block;
+  font-size: 24px;
+  color: var(--forest);
+}
+
+.irr-formula-code {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #f3f2ea;
+  font-size: 12px;
+  color: var(--forest);
+}
+
+.irr-plot-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.irr-plot-card {
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fbfaf5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.irr-plot-card.needs-attention {
+  border-color: #d9a441;
+  background: #fefaf0;
+}
+
+.irr-plot-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.irr-plot-top h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.irr-moisture-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: #e4e6dc;
+  overflow: hidden;
+}
+
+.irr-moisture-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #3d7f9f;
+}
+
+.irr-moisture-fill.is-low {
+  background: #c77d24;
+}
+
+.irr-moisture-fill.is-ok {
+  background: #397358;
+}
+
+.irr-table-wrap {
+  overflow-x: auto;
+}
+
+.irr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.irr-table th,
+.irr-table td {
+  text-align: left;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.irr-table th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.irr-action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.irr-action-pill.is-irrigate_now {
+  background: #fdf2ef;
+  color: #9a3412;
+  border: 1px solid #e2b8aa;
+}
+
+.irr-action-pill.is-irrigate_planned {
+  background: #e4f0f7;
+  color: #1c4c6b;
+  border: 1px solid #a8c8dc;
+}
+
+.irr-action-pill.is-skip_rain {
+  background: #e6f2f9;
+  color: #155e75;
+  border: 1px solid #82b2ce;
+}
+
+.irr-action-pill.is-completed {
+  background: #e6f3e8;
+  color: #14532d;
+  border: 1px solid #a6d1ae;
+}
+
+.irr-action-pill.is-monitor {
+  background: #f3f2ea;
+  color: #4f5f53;
+  border: 1px solid var(--line);
+}
+
+.irr-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.irr-chart-box {
+  width: 100%;
+  height: 270px;
+  min-width: 0;
+}
+
+.irr-advisory-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.irr-advisory-item {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fbfaf5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.irr-advisory-item.is-frost_watch {
+  background: #fdf2ef;
+  border-color: #dfafa1;
+}
+
+.irr-advisory-item.is-cold_wave {
+  background: #f0f6fa;
+  border-color: #a8c8dc;
+}
+
+.irr-advisory-item.is-rainfall_shift {
+  background: #eef5ec;
+  border-color: #b8d0b5;
+}
+
+.irr-log-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.irr-log-inline input {
+  width: 110px;
+  min-height: 34px;
+  padding: 4px 8px;
+}

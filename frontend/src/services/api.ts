@@ -1,3 +1,4 @@
+import type { WasteEntry, WasteInput, WasteOutcome, WasteSplitActuals, WasteSplitPlan } from "./waste"
 import type { components } from "../types/api"
 import farmFixture from "../../../contracts/fixtures/get_farm.response.json"
 import planFixture from "../../../contracts/fixtures/optimize.response.json"
@@ -157,6 +158,21 @@ export function cropInput(crop: Crop, source: Crop["source"]): CropInput {
 }
 
 export const liveApi = {
+  getWasteMarketQuotes: (farmId: string) =>
+    request<Markets>(farmPath(farmId) + "/waste/market-quotes", { timeoutMs: 45000 }),
+  saveWasteSplit: (farmId: string, id: string, plan: WasteSplitPlan) =>
+    request<WasteEntry>(farmPath(farmId) + "/waste/" + encodeURIComponent(id) + "/split", write("PUT", plan)),
+  confirmWasteSplit: (farmId: string, id: string, actuals: WasteSplitActuals) =>
+    request<WasteEntry>(farmPath(farmId) + "/waste/" + encodeURIComponent(id) + "/split/actuals", write("PUT", actuals)),
+  explainWaste: (farmId: string, id: string) => request<{ summary: string; provider: "rules" | "bedrock" }>(
+    farmPath(farmId) + "/waste/" + encodeURIComponent(id) + "/advice", write("POST", {}, 30000)),
+  updateWasteCondition: (farmId: string, id: string, details: Pick<WasteInput, "condition" | "notes">) =>
+    request<WasteEntry>(farmPath(farmId) + "/waste/" + encodeURIComponent(id) + "/condition", write("PUT", details)),
+  listWaste: (farmId: string) => request<WasteEntry[]>(farmPath(farmId) + "/waste"),
+  createWaste: (farmId: string, input: WasteInput) =>
+    request<WasteEntry>(farmPath(farmId) + "/waste", write("POST", input)),
+  updateWaste: (farmId: string, id: string, outcome: WasteOutcome) =>
+    request<WasteEntry>(farmPath(farmId) + "/waste/" + encodeURIComponent(id) + "/outcome", write("PUT", { outcome })),
   getResources: (id: string, timeoutMs?: number) => request<Resource>(farmPath(id) + "/resources", { timeoutMs }),
   replaceResources: (id: string, body: Resource) => request<Resource>(farmPath(id) + "/resources", write("PUT", body)),
   addCrop: (id: string, body: CropInput) => request<Crop>(farmPath(id) + "/crops", write("POST", body)),
