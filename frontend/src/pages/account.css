@@ -1,0 +1,293 @@
+/* RituSarthi — Authentication & Your Farms Pages */
+
+.rs-auth-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  background: #f5f2e8;
+}
+
+.rs-auth-visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: clamp(32px, 5vw, 56px);
+  background: #123b2c;
+  color: #f5f2e8;
+  overflow: hidden;
+}
+
+.rs-auth-visual-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.42;
+}
+
+.rs-auth-visual-content {
+  position: relative;
+  z-index: 1;
+  max-width: 460px;
+}
+
+.rs-auth-visual-content .eyebrow {
+  color: #e8c156;
+  margin-bottom: 12px;
+}
+
+.rs-auth-visual-content h2 {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: clamp(28px, 3vw, 40px);
+  font-weight: 500;
+  line-height: 1.15;
+  color: #f5f2e8;
+  margin: 0 0 14px;
+}
+
+.rs-auth-visual-content p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #d4e1d9;
+}
+
+.rs-auth-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: clamp(28px, 5vw, 56px) 24px;
+  background: #f5f2e8;
+}
+
+.rs-auth-card {
+  width: 100%;
+  max-width: 420px;
+  background: #fcfaf4;
+  border: 1px solid rgba(18, 59, 44, 0.14);
+  border-radius: 20px;
+  padding: clamp(28px, 4vw, 40px);
+  box-shadow: 0 18px 44px rgba(18, 59, 44, 0.08);
+}
+
+.rs-auth-brand {
+  display: inline-flex;
+  margin-bottom: 24px;
+  text-decoration: none;
+}
+
+.rs-auth-header h1 {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: clamp(26px, 2.8vw, 32px);
+  font-weight: 500;
+  color: #123b2c;
+  margin: 0 0 8px;
+}
+
+.rs-auth-header p {
+  margin: 0 0 24px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #466153;
+}
+
+.rs-auth-submit {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.rs-auth-footer {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(18, 59, 44, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  color: #466153;
+}
+
+.rs-auth-link {
+  color: #123b2c;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(18, 59, 44, 0.35);
+  padding-bottom: 1px;
+}
+
+.rs-auth-link:hover {
+  border-bottom-color: #123b2c;
+}
+
+/* Your Farms Page */
+.rs-farms-shell {
+  min-height: 100vh;
+  background: #f5f2e8;
+  padding: 28px clamp(20px, 5vw, 56px) 64px;
+}
+
+.rs-farms-topbar {
+  max-width: 1120px;
+  margin: 0 auto 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.rs-farms-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.rs-signout-link {
+  font-size: 14px;
+  font-weight: 600;
+  color: #466153;
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 999px;
+}
+
+.rs-signout-link:hover {
+  color: #123b2c;
+  background: rgba(18, 59, 44, 0.06);
+}
+
+.rs-farms-container {
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.rs-farms-heading {
+  margin-bottom: 32px;
+}
+
+.rs-farms-heading h1 {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: clamp(32px, 3.6vw, 44px);
+  font-weight: 500;
+  color: #123b2c;
+  margin: 8px 0 10px;
+}
+
+.rs-farms-heading p {
+  margin: 0;
+  font-size: 16px;
+  color: #466153;
+  max-width: 580px;
+}
+
+.rs-farms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 20px;
+}
+
+.rs-farm-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  text-align: left;
+  background: #fcfaf4;
+  border: 1px solid rgba(18, 59, 44, 0.14);
+  border-radius: 20px;
+  padding: 24px;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.rs-farm-card:hover {
+  transform: translateY(-2px);
+  border-color: #123b2c;
+  box-shadow: 0 14px 32px rgba(18, 59, 44, 0.1);
+}
+
+.rs-farm-card-top h2 {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+  color: #123b2c;
+  margin: 0 0 6px;
+}
+
+.rs-farm-card-top p {
+  margin: 0;
+  font-size: 14px;
+  color: #466153;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rs-farm-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+  border-top: 1px solid rgba(18, 59, 44, 0.1);
+  font-size: 14px;
+  font-weight: 600;
+  color: #123b2c;
+}
+
+.rs-farms-empty {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  background: #fcfaf4;
+  border: 1px solid rgba(18, 59, 44, 0.14);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 18px 44px rgba(18, 59, 44, 0.08);
+}
+
+.rs-farms-empty-media img {
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+  max-height: 400px;
+  object-fit: cover;
+  display: block;
+}
+
+.rs-farms-empty-copy {
+  padding: clamp(28px, 4.5vw, 48px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.rs-farms-empty-copy h2 {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 500;
+  color: #123b2c;
+  margin: 0;
+}
+
+.rs-farms-empty-copy p {
+  margin: 0 0 6px;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: #466153;
+}
+
+@media (max-width: 880px) {
+  .rs-auth-shell {
+    grid-template-columns: 1fr;
+  }
+  .rs-auth-visual {
+    min-height: 220px;
+  }
+  .rs-farms-empty {
+    grid-template-columns: 1fr;
+  }
+}

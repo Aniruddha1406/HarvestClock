@@ -304,6 +304,8 @@ class DynamoStore:
             sk = f"IRR_PLOT#{entity_id}"
         elif kind == "irrigation_log":
             sk = f"IRR_LOG#{entity_id}"
+        elif kind == "waste":
+            sk = f"WASTE#{entity_id}"
         if sk is None:
             raise ValueError(f"Unknown record kind {kind}")
         return f"FARM#{farm_id}", sk

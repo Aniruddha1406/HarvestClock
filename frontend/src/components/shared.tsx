@@ -1,6 +1,19 @@
 import type { ReactNode } from "react"
 import { Sprout } from "lucide-react"
-export function Brand() { return <span className="brand"><span className="brand-icon"><Sprout size={22}/></span>HarvestClock<span className="brand-dot">.</span></span> }
+export function Brand() {
+  return (
+    <span className="brand">
+      <img
+        src="/images/ritusathi-logo.jpg"
+        alt="RituSarthi logo"
+        className="brand-logo"
+        width={56}
+        height={56}
+      />
+      RituSarthi<span className="brand-dot">.</span>
+    </span>
+  )
+}
 export function Card({ title, children, className = "" }: { title?: string; children: ReactNode; className?: string }) {
   return <section className={"card " + className}>{title && <h2>{title}</h2>}{children}</section>
 }
