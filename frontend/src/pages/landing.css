@@ -1,0 +1,694 @@
+/* HarvestClock — Refined Indian Winter Agriculture Homepage */
+
+.wl-page {
+  background:
+    radial-gradient(ellipse 80% 42% at 8% 4%, rgba(168, 198, 216, 0.24), transparent 62%),
+    radial-gradient(ellipse 65% 36% at 92% 18%, rgba(217, 169, 40, 0.10), transparent 60%),
+    #f5f2e8;
+  color: #123b2c;
+  min-height: 100vh;
+}
+
+/* 1. Minimal announcement bar */
+.wl-announcement {
+  background: #123b2c;
+  color: #f5f2e8;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-bottom: 1px solid rgba(217, 169, 40, 0.25);
+}
+
+.wl-announcement svg {
+  color: #a8c6d8;
+  flex-shrink: 0;
+}
+
+/* 2. Spacious hero section — no translucent box behind copy */
+.wl-hero {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(44px, 6vw, 88px) clamp(20px, 4vw, 48px) clamp(36px, 5vw, 68px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr);
+  gap: clamp(32px, 5vw, 68px);
+  align-items: center;
+}
+
+.wl-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #2d5544;
+  margin: 0 0 22px;
+}
+
+.wl-kicker-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d9a928;
+  box-shadow: 0 0 0 4px rgba(217, 169, 40, 0.2);
+}
+
+.wl-hero-title {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: clamp(42px, 5.1vw, 72px);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.028em;
+  color: #123b2c;
+  margin: 0 0 24px;
+}
+
+.wl-hero-title em {
+  font-style: italic;
+  color: #276148;
+}
+
+.wl-hero-sub {
+  font-size: clamp(17px, 1.45vw, 20px);
+  line-height: 1.65;
+  color: #355447;
+  max-width: 46ch;
+  margin: 0 0 34px;
+}
+
+.wl-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 30px;
+}
+
+.wl-hero-btn {
+  min-height: 52px;
+  padding: 0 26px !important;
+  font-size: 15.5px !important;
+  font-weight: 600 !important;
+  border-radius: 999px !important;
+}
+
+.wl-hero-pillars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  font-size: 14px;
+  color: #3f5e50;
+  font-weight: 500;
+}
+
+.wl-hero-pillars span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.wl-hero-pillars svg {
+  color: #2c674c;
+}
+
+/* Clean, uninterrupted hero photograph */
+.wl-hero-media {
+  border-radius: 24px;
+  overflow: hidden;
+  border: 1px solid rgba(18, 59, 44, 0.12);
+  box-shadow: 0 30px 70px rgba(18, 59, 44, 0.15);
+  aspect-ratio: 16 / 10;
+  background: #dce8e9;
+}
+
+.wl-hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Shared section sizing */
+.wl-section {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(44px, 5.5vw, 84px) clamp(20px, 4vw, 48px);
+}
+
+.wl-conditions-wrap {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 8px clamp(20px, 4vw, 48px) clamp(36px, 4.5vw, 60px);
+}
+
+.wl-conditions-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #466155;
+}
+
+.wl-conditions-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.wl-cond-card {
+  background: rgba(255, 253, 247, 0.82);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(168, 198, 216, 0.65);
+  border-radius: 16px;
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 10px 28px rgba(18, 59, 44, 0.05);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.wl-cond-card:hover {
+  transform: translateY(-2px);
+  border-color: #8ab2c9;
+}
+
+.wl-cond-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #486558;
+}
+
+.wl-cond-label svg {
+  color: #3d7a99;
+}
+
+.wl-cond-value {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: #123b2c;
+}
+
+.wl-cond-sub {
+  font-size: 13.5px;
+  color: #546e62;
+}
+
+/* Section heading hierarchy */
+.wl-section-heading {
+  max-width: 720px;
+  margin-bottom: 34px;
+}
+
+.wl-section-heading .eyebrow {
+  margin-bottom: 10px;
+  letter-spacing: 0.11em;
+}
+
+.wl-section-heading h2 {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: clamp(32px, 3.6vw, 48px);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.022em;
+  color: #123b2c;
+  margin: 0 0 12px;
+}
+
+.wl-section-heading h2 em {
+  font-style: italic;
+  color: #276148;
+}
+
+.wl-section-heading p {
+  margin: 0;
+  color: #435f52;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+/* 5. Spacious 3-column winter crop gallery */
+.wl-crop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.wl-crop-card {
+  background: #fbfaf5;
+  border: 1px solid #d5ddd0;
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 10px 28px rgba(18, 59, 44, 0.05);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.wl-crop-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 40px rgba(18, 59, 44, 0.11);
+  border-color: #9bb199;
+}
+
+.wl-crop-img-wrap {
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #dce8e9;
+}
+
+.wl-crop-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.wl-crop-card:hover .wl-crop-img-wrap img {
+  transform: scale(1.03);
+}
+
+.wl-crop-body {
+  padding: 20px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wl-crop-body strong {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+  color: #123b2c;
+}
+
+.wl-crop-body span {
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: #496357;
+}
+
+/* 6. Refined dark forest-green winter checklist */
+.wl-checklist-card {
+  background:
+    radial-gradient(ellipse 60% 80% at 95% 15%, rgba(168, 198, 216, 0.14), transparent 55%),
+    radial-gradient(ellipse 50% 60% at 5% 95%, rgba(217, 169, 40, 0.12), transparent 55%),
+    #123b2c;
+  color: #f5f2e8;
+  border-radius: 24px;
+  padding: clamp(34px, 4.5vw, 56px);
+  border: 1px solid rgba(217, 169, 40, 0.25);
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.3fr);
+  gap: clamp(28px, 4vw, 56px);
+  align-items: center;
+  box-shadow: 0 24px 60px rgba(18, 59, 44, 0.18);
+}
+
+.wl-checklist-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(217, 169, 40, 0.18);
+  color: #f5dfa0;
+  border: 1px solid rgba(217, 169, 40, 0.35);
+}
+
+.wl-checklist-copy h2 {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: clamp(30px, 3.2vw, 44px);
+  font-weight: 500;
+  line-height: 1.12;
+  color: #f5f2e8;
+  margin: 16px 0 14px;
+}
+
+.wl-checklist-copy p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #d4e1d9;
+}
+
+.wl-checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wl-checklist-item {
+  background: rgba(245, 242, 232, 0.07);
+  border: 1px solid rgba(168, 198, 216, 0.24);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 128px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #f5f2e8;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.wl-checklist-item:hover {
+  transform: translateY(-2px);
+  background: rgba(245, 242, 232, 0.11);
+  border-color: rgba(217, 169, 40, 0.45);
+}
+
+.wl-checklist-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(217, 169, 40, 0.16);
+  color: #e8c156;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 7. Balanced Demo Farm 2-column section */
+.wl-demo-section {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(48px, 6vw, 90px) clamp(20px, 4vw, 48px);
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.18fr);
+  gap: clamp(32px, 5vw, 68px);
+  align-items: center;
+}
+
+.wl-demo-copy h2 {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: clamp(32px, 3.6vw, 48px);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: #123b2c;
+  margin: 10px 0 18px;
+}
+
+.wl-demo-copy h2 em {
+  font-style: italic;
+  color: #276148;
+  display: block;
+}
+
+.wl-demo-copy p {
+  font-size: 17px;
+  line-height: 1.65;
+  color: #3f5b4e;
+  max-width: 44ch;
+  margin: 0 0 26px;
+}
+
+.wl-demo-card {
+  background:
+    radial-gradient(circle at 92% 8%, rgba(168, 198, 216, 0.22), transparent 48%),
+    #fbfaf5;
+  border: 1px solid #cbd7cf;
+  border-radius: 22px;
+  padding: clamp(22px, 2.8vw, 34px);
+  box-shadow: 0 24px 56px rgba(18, 59, 44, 0.1);
+}
+
+.wl-demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #dde3d8;
+  margin-bottom: 20px;
+}
+
+.wl-demo-farm-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.wl-demo-farm-head p {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: #536e61;
+  margin: 0 0 4px;
+}
+
+.wl-demo-farm-head h3 {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: 28px;
+  font-weight: 500;
+  color: #123b2c;
+  margin: 0;
+}
+
+.wl-demo-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.wl-demo-metric {
+  background: #f3f1e7;
+  border: 1px solid #dce1d5;
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+
+.wl-demo-metric span {
+  display: block;
+  font-size: 12.5px;
+  color: #526c60;
+  margin-bottom: 4px;
+}
+
+.wl-demo-metric strong {
+  display: block;
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: 28px;
+  font-weight: 600;
+  color: #123b2c;
+}
+
+.wl-demo-metric strong small {
+  font-family: "Manrope Variable", sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  color: #466155;
+}
+
+.wl-demo-metric > small {
+  display: block;
+  font-size: 12px;
+  color: #5d7569;
+  margin-top: 2px;
+}
+
+.wl-demo-crops {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.wl-demo-crop-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e0e5da;
+}
+
+.wl-demo-crop-row img {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.wl-demo-crop-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.wl-demo-crop-info strong {
+  display: block;
+  font-size: 15.5px;
+  color: #123b2c;
+}
+
+.wl-demo-crop-info span {
+  display: block;
+  font-size: 13px;
+  color: #546e62;
+}
+
+.wl-demo-open-btn {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 12px;
+  background: #123b2c;
+  color: #f5f2e8;
+  border: none;
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.wl-demo-open-btn:hover:not(:disabled) {
+  background: #194f3b;
+  transform: translateY(-1px);
+}
+
+/* 8. Winter storytelling banner */
+.wl-story {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 0;
+  align-items: stretch;
+  background: linear-gradient(125deg, #dce8e9 0%, #f5f2e8 58%, #f3ebd5 100%);
+  border: 1px solid rgba(168, 198, 216, 0.55);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 18px 46px rgba(18, 59, 44, 0.08);
+}
+
+.wl-story-img {
+  width: 100%;
+  height: 100%;
+  min-height: 340px;
+  max-height: 440px;
+  object-fit: cover;
+  display: block;
+}
+
+.wl-story-copy {
+  padding: clamp(32px, 4.5vw, 56px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.wl-story-copy h2 {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: clamp(30px, 3.2vw, 42px);
+  font-weight: 500;
+  line-height: 1.12;
+  margin: 12px 0 16px;
+  color: #123b2c;
+}
+
+.wl-story-copy p {
+  font-size: 16.5px;
+  line-height: 1.65;
+  color: #365245;
+  margin: 0;
+}
+
+/* 9. Final CTA */
+.wl-closing-cta {
+  background:
+    radial-gradient(ellipse at 18% 20%, rgba(168, 198, 216, 0.16), transparent 50%),
+    radial-gradient(ellipse at 82% 80%, rgba(217, 169, 40, 0.18), transparent 50%),
+    #123b2c;
+  color: #f5f2e8;
+  border-radius: 26px;
+  max-width: 1184px;
+  margin: 24px auto 56px;
+  padding: clamp(48px, 6vw, 76px) 28px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  box-shadow: 0 24px 60px rgba(18, 59, 44, 0.18);
+}
+
+.wl-closing-cta h2 {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: clamp(32px, 4vw, 52px);
+  font-weight: 500;
+  line-height: 1.1;
+  color: #f5f2e8;
+  margin: 0;
+}
+
+.wl-closing-cta p {
+  margin: 0;
+  color: #d6e2db;
+  font-size: 16px;
+}
+
+/* Responsive breakpoints */
+@media (max-width: 1024px) {
+  .wl-crop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wl-conditions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 880px) {
+  .wl-hero,
+  .wl-checklist-card,
+  .wl-demo-section,
+  .wl-story {
+    grid-template-columns: 1fr;
+  }
+  .wl-checklist-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .wl-crop-grid,
+  .wl-conditions-grid,
+  .wl-demo-metrics {
+    grid-template-columns: 1fr;
+  }
+}
