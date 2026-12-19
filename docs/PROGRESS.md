@@ -67,3 +67,7 @@ Saved Waste Journal splits persist planned sale and compost quantities separatel
 Waste sale comparisons use a live-only AGMARKNET route in Backend Mode, require opt-in for demonstration quotes, and show other eligible buyer offers and exclusion reasons.
 
 Frontend lint verification passed with zero warnings. Separated shared helpers from component exports and derived waste-market loading from request state. Typecheck and production build passed.
+
+JWT account and private farm access implemented. See [authentication setup and legacy farm migration](AUTHENTICATION.md). Verified with the backend suite and Edge onboarding, sign-out, login, and demo journeys. Existing ownerless profiles require verified assignment, and deployed origin and cookie compatibility remain open.
+
+Account links are visible in the landing header and the demo workspace toolbar.

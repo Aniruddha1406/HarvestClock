@@ -44,8 +44,29 @@ def simulation_key(request: dto.SimulateRequest) -> str:
 
 
 class FarmRepository:
-    def __init__(self, store: RecordStore):
+    def __init__(self, store: RecordStore, *, owner_id: str | None = None):
         self.store = store
+        self.owner_id = owner_id
+
+    def _farm_profile(self, farm_id: str) -> dict:
+        raw = self.store.get("farm", farm_id, farm_id)
+        if raw is None:
+            raise NotFound(f"Farm {farm_id} was not found")
+        profile = json.loads(raw)
+        if self.owner_id is not None and profile.get("owner_id") != self.owner_id:
+            raise NotFound(f"Farm {farm_id} was not found")
+        return profile
+
+    def list_owned_farms(self) -> list[dto.Farm]:
+        if self.owner_id is None:
+            raise ValueError("An owner is required")
+        farms = []
+        for _, farm_id, _ in self.store.list("owned_farm", self.owner_id):
+            try:
+                farms.append(self.get_farm(farm_id))
+            except NotFound:
+                continue
+        return sorted(farms, key=lambda farm: (farm.name.casefold(), farm.id))
 
     def list_waste(self, farm_id: str) -> list[WasteEntry]:
         self.get_farm(farm_id)
@@ -106,7 +127,11 @@ class FarmRepository:
     def insert_farm(self, farm: dto.Farm) -> dto.Farm:
         with self.store.transaction():
             profile = farm.model_dump(mode="json", exclude={"crops", "resources"})
-            self.store.put("farm", farm.id, farm.id, dump(profile), 0, overwrite=False)
+            if self.owner_id is not None:
+                profile["owner_id"] = self.owner_id
+                self.store.put("owned_farm", self.owner_id, farm.id, "{}", 0, overwrite=False)
+            else:
+                self.store.put("farm", farm.id, farm.id, dump(profile), 0, overwrite=False)
             self.store.put(
                 "resource",
                 farm.id,
@@ -117,13 +142,14 @@ class FarmRepository:
             )
             for index, crop in enumerate(farm.crops):
                 self.store.put("crop", farm.id, crop.id, dumps(crop), index, overwrite=False)
+            if self.owner_id is not None:
+                self.store.put("farm", farm.id, farm.id, dump(profile), 0, overwrite=False)
         log_event("farm.created", farm_id=farm.id, source=farm.source, crops=len(farm.crops))
         return farm
 
     def get_farm(self, farm_id: str) -> dto.Farm:
-        profile = self.store.get("farm", farm_id, farm_id)
-        if profile is None:
-            raise NotFound(f"Farm {farm_id} was not found")
+        data = self._farm_profile(farm_id)
+        data.pop("owner_id", None)
         resource = self.store.get("resource", farm_id, "resource")
         if resource is None:
             raise NotFound(f"Resources for farm {farm_id} were not found")
@@ -131,7 +157,6 @@ class FarmRepository:
             dto.Crop.model_validate_json(payload)
             for _, _, payload in self.store.list("crop", farm_id)
         ]
-        data = json.loads(profile)
         data["resources"] = json.loads(resource)
         data["crops"] = [crop.model_dump(mode="json") for crop in crops]
         return dto.Farm.model_validate(data)
@@ -225,6 +250,8 @@ class FarmRepository:
         found = self.store.find("plan", plan_id)
         if found is None:
             raise NotFound(f"Plan {plan_id} was not found")
+        if self.owner_id is not None:
+            self._farm_profile(found[0])
         return dto.HarvestPlan.model_validate_json(found[1])
 
     def insert_plan(self, plan: dto.HarvestPlan) -> dto.HarvestPlan:
@@ -268,6 +295,7 @@ class FarmRepository:
     def save_plan_record(self, record: dict) -> dict:
         farm_id = str(record["farm_id"])
         plan_id = str(record["plan_id"])
+        self._farm_profile(farm_id)
         with self.store.transaction():
             self.store.put("plan_meta", farm_id, plan_id, dump(record), 0, overwrite=False)
         return record
@@ -355,6 +383,7 @@ class FarmRepository:
         return None
 
     def get_simulation(self, request: dto.SimulateRequest) -> dto.Simulation:
+        self._farm_profile(request.farm_id)
         found = self.store.find("simulation", simulation_key(request))
         if found is None:
             raise NotFound("Simulation was not found")
@@ -364,6 +393,7 @@ class FarmRepository:
         return dto.Simulation.model_validate(payload)
 
     def insert_simulation(self, simulation: dto.Simulation, *, replace: bool = False) -> dto.Simulation:
+        self._farm_profile(simulation.request.farm_id)
         key = simulation_key(simulation.request)
         found = None if replace else self.store.find("simulation", key)
         if found is not None:
@@ -388,8 +418,7 @@ class FarmRepository:
             self.store.delete_farm(farm_id)
 
     def _crop_rows(self, farm_id: str) -> list[tuple[int, str, str]]:
-        if self.store.get("farm", farm_id, farm_id) is None:
-            raise NotFound(f"Farm {farm_id} was not found")
+        self._farm_profile(farm_id)
         return self.store.list("crop", farm_id)
 
     def _reject_duplicate_name(

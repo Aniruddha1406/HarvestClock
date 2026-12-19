@@ -6,9 +6,30 @@ import { CropPhoto, Reveal } from "../components/visuals"
 import { dateLabel, money, type Farm } from "../services/api"
 import type { Intelligence } from "../services/weatherPlaces"
 
-export function Landing({ demo, busy, error, preview, data }: { demo: () => void; busy: boolean; error: string; preview: Farm | null; data: Intelligence | null }) {
+export function Landing({ demo, busy, error, preview, data, signedIn }: {
+  demo: () => void
+  busy: boolean
+  error: string
+  preview: Farm | null
+  data: Intelligence | null
+  signedIn: boolean
+}) {
   return <div className="landing">
-    <header className="public-header"><Link to="/" aria-label="HarvestClock home"><Brand/></Link><nav aria-label="Landing navigation"><a href="#how-it-works">The bigger picture</a><a href="#farm-preview">Inside HarvestClock</a><Button asChild variant="outline"><Link to="/onboarding">Set Up Your Farm <ArrowUpRight size={16}/></Link></Button></nav></header>
+    <header className="public-header">
+      <Link to="/" aria-label="HarvestClock home"><Brand /></Link>
+      <nav aria-label="Landing navigation">
+        <a href="#how-it-works">The bigger picture</a>
+        <a href="#farm-preview">Inside HarvestClock</a>
+        <div className="landing-account-actions">
+          <Button asChild variant="outline">
+            <Link to={signedIn ? "/logout" : "/login"}>{signedIn ? "Sign out" : "Sign in"}</Link>
+          </Button>
+          <Button asChild>
+            <Link to={signedIn ? "/farms" : "/signup"}>{signedIn ? "Your farms" : "Sign up"}</Link>
+          </Button>
+        </div>
+      </nav>
+    </header>
     <main>
       <section className="reference-hero">
         <Reveal className="reference-copy"><p className="hero-kicker"><span/> AGRICULTURAL INTELLIGENCE, IN SEASON</p><h1>Every crop has<br/>a window.<br/>Every harvest<br/>has a <em>price.</em></h1><p className="hero-promise"><strong>Your land. Your labour. Your next right move.</strong><br/>Bring every harvest decision into focus,<br/>even when winter changes the plan.</p><div className="actions"><Button disabled={busy} onClick={demo}>{busy ? "Opening?" : "Explore Demo Farm"}<ArrowUpRight size={18}/></Button><Button asChild variant="outline"><Link to="/onboarding">Set Up Your Farm <ArrowRight size={17}/></Link></Button></div>{error && <p role="alert" className="error">{error}</p>}<div className="hero-features"><span><Leaf size={17}/> In-season guidance</span><span><ChartNoAxesCombined size={17}/> Price-aware planning</span><span><MapPin size={17}/> Field-level clarity</span></div></Reveal>

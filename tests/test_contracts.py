@@ -16,6 +16,9 @@ SPEC = app.openapi()
 CLIENT = TestClient(app)
 
 
+pytestmark = pytest.mark.usefixtures("internal_repository_http")
+
+
 @pytest.fixture(autouse=True)
 def start_app():
     with CLIENT:

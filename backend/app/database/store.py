@@ -28,6 +28,8 @@ class RecordStore(Protocol):
         overwrite: bool,
     ) -> None: ...
 
+    def compare_and_swap(self, kind: str, farm_id: str, entity_id: str, expected: str, replacement: str) -> bool: ...
+
     def get(self, kind: str, farm_id: str, entity_id: str) -> str | None: ...
 
     def list(self, kind: str, farm_id: str) -> list[tuple[int, str, str]]: ...
@@ -121,6 +123,14 @@ class SqliteStore:
             except sqlite3.IntegrityError as exc:
                 raise Conflict(f"{kind} {entity_id} already exists") from exc
 
+    def compare_and_swap(self, kind: str, farm_id: str, entity_id: str, expected: str, replacement: str) -> bool:
+        with self._lock:
+            result = self._conn.execute(
+                "UPDATE records SET payload=? WHERE kind=? AND farm_id=? AND entity_id=? AND payload=?",
+                (replacement, kind, farm_id, entity_id, expected),
+            )
+            return result.rowcount == 1
+
     def get(self, kind: str, farm_id: str, entity_id: str) -> str | None:
         with self._lock:
             row = self._conn.execute(
@@ -170,6 +180,8 @@ class SqliteStore:
 class KeyValue(Protocol):
     def put(self, item: dict, overwrite: bool) -> None: ...
 
+    def compare_and_swap(self, pk: str, sk: str, expected: str, replacement: str) -> bool: ...
+
     def get(self, pk: str, sk: str) -> dict | None: ...
 
     def delete(self, pk: str, sk: str) -> None: ...
@@ -203,8 +215,23 @@ class BotoKeyValue:
                 raise Conflict(f"{item['kind']} {item['entity_id']} already exists") from exc
             raise
 
+    def compare_and_swap(self, pk: str, sk: str, expected: str, replacement: str) -> bool:
+        try:
+            self.table.update_item(
+                Key={"pk": pk, "sk": sk},
+                ConditionExpression="#payload = :expected",
+                UpdateExpression="SET #payload = :replacement",
+                ExpressionAttributeNames={"#payload": "payload"},
+                ExpressionAttributeValues={":expected": expected, ":replacement": replacement},
+            )
+        except Exception as exc:
+            if _conditional(exc):
+                return False
+            raise
+        return True
+
     def get(self, pk: str, sk: str) -> dict | None:
-        found = self.table.get_item(Key={"pk": pk, "sk": sk}).get("Item")
+        found = self.table.get_item(Key={"pk": pk, "sk": sk}, ConsistentRead=True).get("Item")
         return dict(found) if found else None
 
     def delete(self, pk: str, sk: str) -> None:
@@ -216,7 +243,7 @@ class BotoKeyValue:
         items: list[dict] = []
         token = None
         while True:
-            kwargs = {"KeyConditionExpression": Key("pk").eq(pk)}
+            kwargs = {"KeyConditionExpression": Key("pk").eq(pk), "ConsistentRead": True}
             if token:
                 kwargs["ExclusiveStartKey"] = token
             response = self.table.query(**kwargs)
@@ -252,6 +279,12 @@ class DynamoStore:
         yield
 
     def _key(self, kind: str, farm_id: str, entity_id: str) -> tuple[str, str]:
+        if kind in {"user", "session"}:
+            return "AUTH#" + kind + "#" + entity_id, kind.upper()
+        if kind == "owned_farm":
+            return f"OWNER#{farm_id}", f"FARM#{entity_id}"
+        if kind == "waste":
+            return f"FARM#{farm_id}", f"WASTE#{entity_id}"
         if kind == "plan":
             return f"PLAN#{entity_id}", "PLAN"
         if kind == "plan_meta":
@@ -295,13 +328,18 @@ class DynamoStore:
             overwrite,
         )
 
+    def compare_and_swap(self, kind: str, farm_id: str, entity_id: str, expected: str, replacement: str) -> bool:
+        pk, sk = self._key(kind, farm_id, entity_id)
+        return self.table.compare_and_swap(pk, sk, expected, replacement)
+
     def get(self, kind: str, farm_id: str, entity_id: str) -> str | None:
         pk, sk = self._key(kind, farm_id, entity_id)
         item = self.table.get(pk, sk)
         return None if item is None else str(item["payload"])
 
     def list(self, kind: str, farm_id: str) -> list[tuple[int, str, str]]:
-        items = [item for item in self.table.query_pk(f"FARM#{farm_id}") if item.get("kind") == kind]
+        partition = "OWNER" if kind == "owned_farm" else "FARM"
+        items = [item for item in self.table.query_pk(f"{partition}#{farm_id}") if item.get("kind") == kind]
         items.sort(key=lambda item: (int(item["position"]), str(item["entity_id"])))
         return [(int(item["position"]), str(item["entity_id"]), str(item["payload"])) for item in items]
 

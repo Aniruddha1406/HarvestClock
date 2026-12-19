@@ -14,6 +14,9 @@ from backend.app.intelligence.weather import OpenMeteoConfig, WeatherProviderErr
 from backend.app.main import app
 
 
+pytestmark = pytest.mark.usefixtures("internal_repository_http")
+
+
 @pytest.fixture()
 def client():
     with TestClient(app) as test_client:

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from ..database.errors import Conflict, NotFound
-from ..database.factory import get_repository
+from .auth import authorized_repository
 from ..database.repository import FarmRepository
 from ..intelligence.advisory import FarmAdvisoriesResponse
 from ..intelligence.market import MarketDataError
@@ -44,18 +44,23 @@ def _call(action):
         raise HTTPException(409, str(exc)) from exc
 
 
+@pending.get("/farms", include_in_schema=False)
+def list_farms(repo: FarmRepository = Depends(authorized_repository)) -> list[dto.Farm]:
+    return repo.list_owned_farms()
+
+
 @pending.post("/farms", operation_id="create_farm", status_code=201)
-def create_farm(body: dto.FarmInput, repo: FarmRepository = Depends(get_repository)) -> dto.Farm:
+def create_farm(body: dto.FarmInput, repo: FarmRepository = Depends(authorized_repository)) -> dto.Farm:
     return _call(lambda: repo.create_farm(body))
 
 
 @pending.get("/farms/{id}", operation_id="get_farm")
-def get_farm(id: dto.Id, repo: FarmRepository = Depends(get_repository)) -> dto.Farm:
+def get_farm(id: dto.Id, repo: FarmRepository = Depends(authorized_repository)) -> dto.Farm:
     return _call(lambda: repo.get_farm(id))
 
 
 @pending.post("/farms/{id}/crops", operation_id="add_crop", status_code=201)
-def add_crop(id: dto.Id, body: dto.CropInput, repo: FarmRepository = Depends(get_repository)) -> dto.Crop:
+def add_crop(id: dto.Id, body: dto.CropInput, repo: FarmRepository = Depends(authorized_repository)) -> dto.Crop:
     return _call(lambda: repo.add_crop(id, body))
 
 
@@ -64,18 +69,18 @@ def replace_crop(
     id: dto.Id,
     crop_id: dto.Id,
     body: dto.CropInput,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dto.Crop:
     return _call(lambda: repo.replace_crop(id, crop_id, body))
 
 
 @pending.delete("/farms/{id}/crops/{crop_id}", operation_id="delete_crop")
-def delete_crop(id: dto.Id, crop_id: dto.Id, repo: FarmRepository = Depends(get_repository)) -> dto.Farm:
+def delete_crop(id: dto.Id, crop_id: dto.Id, repo: FarmRepository = Depends(authorized_repository)) -> dto.Farm:
     return _call(lambda: repo.delete_crop(id, crop_id))
 
 
 @pending.get("/farms/{id}/resources", operation_id="get_resources")
-def get_resources(id: dto.Id, repo: FarmRepository = Depends(get_repository)) -> dto.Resource:
+def get_resources(id: dto.Id, repo: FarmRepository = Depends(authorized_repository)) -> dto.Resource:
     return _call(lambda: repo.get_resources(id))
 
 
@@ -83,7 +88,7 @@ def get_resources(id: dto.Id, repo: FarmRepository = Depends(get_repository)) ->
 def replace_resources(
     id: dto.Id,
     body: dto.Resource,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dto.Resource:
     return _call(lambda: repo.replace_resources(id, body))
 
@@ -95,7 +100,7 @@ def get_weather(
     location_live: bool = False,
     latitude: float | None = None,
     longitude: float | None = None,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dto.WeatherForecast:
     intelligence = current_intelligence()
     if intelligence is None:
@@ -145,7 +150,7 @@ def get_markets(
     farm_id: dto.Id,
     response: Response,
     markets_live: bool = False,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dto.Markets:
     farm = _call(lambda: repo.get_farm(farm_id))
     intelligence = current_intelligence()
@@ -325,7 +330,7 @@ class CarryoverRequest(BaseModel):
 def optimize(
     body: dto.OptimizeRequest,
     markets_live: bool = False,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dto.OptimizationResult:
     optimizer = current_optimizer()
     if optimizer is None:
@@ -358,7 +363,7 @@ def optimize(
 def simulate(
     body: dto.SimulateRequest,
     markets_live: bool = False,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dto.Simulation:
     optimizer = current_optimizer()
     if optimizer is None:
@@ -380,7 +385,7 @@ def simulate(
 def replan(
     body: dto.ReplanRequest,
     markets_live: bool = False,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dto.OptimizationResult:
     optimizer = current_optimizer()
     if optimizer is None:
@@ -428,7 +433,7 @@ def replan(
 def generate_plan(
     body: GeneratePlanRequest,
     markets_live: bool = False,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dict:
     optimizer = current_optimizer()
     if optimizer is None:
@@ -510,7 +515,7 @@ def generate_plan(
 
 
 @pending.get("/plans", include_in_schema=False)
-def list_plans(farm_id: dto.Id, repo: FarmRepository = Depends(get_repository)) -> dict:
+def list_plans(farm_id: dto.Id, repo: FarmRepository = Depends(authorized_repository)) -> dict:
     return _call(lambda: {"farm_id": farm_id, "plans": repo.list_plan_records(farm_id)})
 
 
@@ -518,7 +523,7 @@ def list_plans(farm_id: dto.Id, repo: FarmRepository = Depends(get_repository)) 
 def get_plan(
     id: dto.Id,
     farm_id: dto.Id | None = None,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dto.HarvestPlan:
     def run() -> dto.HarvestPlan:
         plan = repo.get_plan(id)
@@ -533,7 +538,7 @@ def get_plan(
 def get_plan_detail(
     id: dto.Id,
     farm_id: dto.Id | None = None,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dict:
     return _call(lambda: repo.get_plan_record(id, farm_id=farm_id))
 
@@ -542,7 +547,7 @@ def get_plan_detail(
 def delete_plan_route(
     id: dto.Id,
     farm_id: dto.Id,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dict:
     return _call(lambda: repo.delete_plan(id, farm_id))
 
@@ -551,7 +556,7 @@ def delete_plan_route(
 def approve_plan(
     id: dto.Id,
     body: dto.Approval,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dto.HarvestPlan:
     def approve():
         plan = repo.get_plan(id)
@@ -569,7 +574,7 @@ def get_advisories(
     farm_id: dto.Id,
     latitude: float | None = None,
     longitude: float | None = None,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> FarmAdvisoriesResponse:
     if (latitude is None) != (longitude is None):
         raise HTTPException(422, "Both latitude and longitude must be provided together.")
@@ -589,7 +594,7 @@ def carryover_plan(
     id: dto.Id,
     body: CarryoverRequest,
     markets_live: bool = False,
-    repo: FarmRepository = Depends(get_repository),
+    repo: FarmRepository = Depends(authorized_repository),
 ) -> dict:
     optimizer = current_optimizer()
     if optimizer is None:
@@ -825,7 +830,7 @@ def carryover_plan(
 
 
 @pending.post("/assistant/chat", operation_id="chat")
-def chat(body: dto.ChatRequest, repo: FarmRepository = Depends(get_repository)) -> dto.AIExplanation:
+def chat(body: dto.ChatRequest, repo: FarmRepository = Depends(authorized_repository)) -> dto.AIExplanation:
     intelligence = current_intelligence()
     if intelligence is None:
         raise HTTPException(501, "Contract only")

@@ -1,11 +1,21 @@
+import { randomUUID } from "node:crypto"
 import { expect, test } from "@playwright/test"
 
 const backend = process.env.HARVESTCLOCK_E2E_BACKEND
 test.skip(!backend, "Set HARVESTCLOCK_E2E_BACKEND to an isolated, freshly seeded backend.")
 
+const seededEmail = process.env.HARVESTCLOCK_E2E_SEEDED_EMAIL
+const seededPassword = process.env.HARVESTCLOCK_E2E_SEEDED_PASSWORD
+
 test("backend farm edits, plan, independent simulations and crisis approval", async ({ page, request }) => {
-  await page.goto("/")
-  await page.getByRole("button", { name: "Open backend workspace" }).click()
+  test.skip(!seededEmail || !seededPassword, "Requires an isolated account with an owned copy of the demo fixture.")
+  await page.goto("/login")
+  await page.getByLabel("Email").fill(seededEmail!)
+  await page.getByLabel("Password").fill(seededPassword!)
+  const login = page.waitForResponse(res => res.url().endsWith("/api/v1/auth/login"))
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  const { access_token } = await (await login).json()
+  await page.getByRole("button", { name: /Hooghly Demo Farm/ }).click()
   await expect(page.getByRole("heading", { name: "A good day to plan ahead." })).toBeVisible()
   await page.getByRole("button", { name: "Generate harvest plan" }).click()
   await expect(page.getByText("Illustrative plan · not a live estimate")).toBeVisible()
@@ -60,19 +70,25 @@ test("backend farm edits, plan, independent simulations and crisis approval", as
   await page.getByLabel("Plan ID").fill(revisedId!)
   await page.getByRole("button", { name: "Retrieve plan" }).click()
   await expect(page.getByLabel("Plan totals")).toContainText("approved")
-  const original = await request.get(`${backend}/api/v1/plans/${originalId}`)
+  const original = await request.get(`${backend}/api/v1/plans/${originalId}`, { headers: { Authorization: `Bearer ${access_token}` } })
   expect((await original.json()).status).toBe("draft")
 })
 
 test("live onboarding saves the farm and crops, and crop additions and removals survive reload", async ({ page }) => {
-  await page.goto("/onboarding?mode=live")
+  const email = `auth-${randomUUID()}@example.com`
+  const password = "HarvestClock-browser-password"
+  await page.goto("/signup")
+  await page.getByLabel("Email").fill(email)
+  await page.getByLabel("Password").fill(password)
+  await page.getByRole("button", { name: "Create your account" }).click()
+  await page.getByRole("link", { name: "Set up a farm" }).click()
   await expect(page.getByRole("heading", { name: "Tell us about your farm" })).toBeVisible()
   for (const [label, value] of [["Farm name", "Integration Farm"], ["Area (hectares)", "2"],
     ["State", "West Bengal"], ["District", "Hooghly"], ["Latitude", "22.9"], ["Longitude", "88.39"]]) {
     await page.getByLabel(label, { exact: true }).fill(value)
   }
   async function enterCrop(name: string) {
-    await page.getByLabel("Crop name").fill(name)
+    await page.getByLabel("Select crop").selectOption({ label: name })
     await page.getByLabel("Quantity (kg)", { exact: true }).fill("100")
     await page.getByLabel("Harvest window starts").fill("2026-12-20")
     await page.getByLabel("Harvest window ends").fill("2026-12-24")
@@ -101,4 +117,14 @@ test("live onboarding saves the farm and crops, and crop additions and removals 
   await page.reload()
   await expect(page.getByRole("article", { name: "Potato crop lot" })).toBeVisible({ timeout: 20000 })
   await expect(page.getByRole("article", { name: "Carrot crop lot" })).toHaveCount(0)
+  await page.getByRole("link", { name: "Sign out" }).click()
+  await page.getByRole("button", { name: "Sign out" }).click()
+  await page.goto("/app/farm")
+  await expect(page).toHaveURL(/\/login$/)
+  await page.getByLabel("Email").fill(email)
+  await page.getByLabel("Password").fill(password)
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  await page.getByRole("button", { name: /Integration Farm/ }).click()
+  await page.getByRole("link", { name: "My Farm", exact: true }).click()
+  await expect(page.getByRole("article", { name: "Potato crop lot" })).toBeVisible()
 })

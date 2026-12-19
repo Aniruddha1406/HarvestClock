@@ -1,6 +1,10 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.main import app
+
+
+pytestmark = pytest.mark.usefixtures("internal_repository_http")
 
 
 def test_waste_journal_persists_without_changing_farm_inventory():
