@@ -27,6 +27,7 @@ import { Workspace } from "./pages/Workspace"
 
 import { Simulator } from "./features/simulation/Simulator"
 import { CrisisPage } from "./features/crisis"
+import { IrrigationPage } from "./features/irrigation"
 import { Empty } from "./components/shared"
 import { CalendarView } from "./features/calendar"
 import { Button } from "./components/ui/button"
@@ -467,6 +468,7 @@ export function App() {
         onPlanDeleted={planId => {
           setPlanFeed(prev => (prev.data?.plan.id === planId ? emptyFeed<OptimizationResult>() : prev))
         }}/>}/>
+      <Route path="irrigation" element={snapshot && <IrrigationPage farmId={snapshot.farm.id}/>}/>
       <Route path="crisis" element={snapshot && <CrisisPage
         key={snapshot.farm.id} farm={snapshot.farm} result={planFeed.data} stale={planStale}
         markets={marketsFeed.data} weather={weatherFeed.data ?? data?.weather} today={today} connected={mode === "live"}
