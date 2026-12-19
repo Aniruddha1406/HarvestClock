@@ -21,6 +21,7 @@ from .database.repository import FarmRepository
 from .models import v1 as dto
 from .observability import configure_logging, log_event
 from .api.runtime import register_default_integrations
+from .irrigation.router import router as irrigation_router
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
 
@@ -130,6 +131,7 @@ def alias_carryover_plan(
 
 
 app.include_router(plans_alias_router)
+app.include_router(irrigation_router)
 
 _generate_openapi = app.openapi
 
