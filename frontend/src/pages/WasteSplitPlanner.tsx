@@ -24,28 +24,30 @@ export function WasteSplitPlanner({ entry, crops, markets, demo, today, saving, 
   const [offerCount, setOfferCount] = useState(1)
   const [result, setResult] = useState<ReturnType<typeof rankWasteSales> | null>(null)
   const [error, setError] = useState("")
-  const [liveMarkets, setLiveMarkets] = useState<Markets | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [marketError, setMarketError] = useState("")
+  const [marketResponse, setMarketResponse] = useState<{ key: string; data: Markets | null; error: string } | null>(null)
   const [retry, setRetry] = useState(0)
   const [useDemoQuotes, setUseDemoQuotes] = useState(false)
   const wantsLive = !demo && entry.category === "unsold_produce"
   const farmId = entry.farm_id
+  const requestKey = JSON.stringify([farmId, retry])
+  const response = marketResponse?.key === requestKey ? marketResponse : null
+  const liveMarkets = wantsLive ? response?.data ?? null : null
+  const marketError = wantsLive ? response?.error ?? "" : ""
+  const loading = wantsLive && !response
   useEffect(() => {
     if (!wantsLive) return
     let active = true
-    setLoading(true)
-    setMarketError("")
     void liveApi.getWasteMarketQuotes(farmId).then(data => {
-      if (active) setLiveMarkets(data)
+      if (active) setMarketResponse({ key: requestKey, data, error: "" })
     }).catch(cause => {
-      if (active) {
-        setLiveMarkets(null)
-        setMarketError(cause instanceof Error ? cause.message : "AGMARKNET observations could not be loaded.")
-      }
-    }).finally(() => { if (active) setLoading(false) })
+      if (active) setMarketResponse({
+        key: requestKey,
+        data: null,
+        error: cause instanceof Error ? cause.message : "AGMARKNET observations could not be loaded.",
+      })
+    })
     return () => { active = false }
-  }, [farmId, wantsLive, retry])
+  }, [farmId, wantsLive, requestKey])
   const start = today > entry.recorded_on ? today : entry.recorded_on
   const offers = datedWasteOffers(entry, crops, demo ? (useDemoQuotes ? markets : null) : liveMarkets)
     .filter(offer => demo ? offer.source === "demo" : offer.source === "live")

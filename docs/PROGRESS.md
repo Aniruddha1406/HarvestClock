@@ -65,3 +65,5 @@ The unsold-produce split planner now displays the existing compost lifecycle and
 Saved Waste Journal splits persist planned sale and compost quantities separately from confirmed amounts. Totals count only actuals for split batches.
 
 Waste sale comparisons use a live-only AGMARKNET route in Backend Mode, require opt-in for demonstration quotes, and show other eligible buyer offers and exclusion reasons.
+
+Frontend lint verification passed with zero warnings. Separated shared helpers from component exports and derived waste-market loading from request state. Typecheck and production build passed.

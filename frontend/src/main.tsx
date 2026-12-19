@@ -18,7 +18,8 @@ import {
 } from "./services/api"
 import { Landing } from "./pages/Landing"
 import { Onboarding } from "./pages/Onboarding"
-import { Dashboard, WEATHER_PLACES, type Intelligence } from "./pages/Dashboard"
+import { Dashboard } from "./pages/Dashboard"
+import { WEATHER_PLACES, type Intelligence } from "./services/weatherPlaces"
 import { AssistantPage } from "./pages/AssistantPage"
 import { FarmPage } from "./pages/FarmPage"
 import { MarketsPage, type FeedState } from "./pages/MarketsPage"
@@ -225,7 +226,7 @@ export function App() {
     return () => {
       active = false
     }
-  }, [mode, liveFarmId, loadLiveFeeds])
+  }, [mode, liveFarmId, loadLiveFeeds, weatherCoordsFor, weatherPlaceId])
 
   function handleModeChange(next: DataMode) {
     if (next !== mode) farmRevision.current += 1

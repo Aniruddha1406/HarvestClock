@@ -4,7 +4,7 @@ import { Brand } from "../components/shared"
 import { Button } from "../components/ui/button"
 import { CropPhoto, Reveal } from "../components/visuals"
 import { dateLabel, money, type Farm } from "../services/api"
-import type { Intelligence } from "./Dashboard"
+import type { Intelligence } from "../services/weatherPlaces"
 
 export function Landing({ demo, busy, error, preview, data }: { demo: () => void; busy: boolean; error: string; preview: Farm | null; data: Intelligence | null }) {
   return <div className="landing">
